@@ -50,7 +50,7 @@
     g("Seeds", PVS, { newMis: "Other Seeds, Chia Seeds" }),
     g("Tropical Savoury Snack Mix", PVS, { parentItem: "Tropical Savoury Snack Mix, Tropical Savoury Mix" }),
     g("Berry Mix", PVS),
-    g("Almonds", PVS),
+    g("Almonds", PVS, { newMis: "Almonds, Roasted Almonds" }),
     g("Apricot", PVS, { newMis: "Apricots" }),
     g("Cashewnut Retail", PVS, { itemGroup: "Cashewnut", parentItem: "Premium W320 Cashew, Popular W400 Cashew, Premium W240 cashew" }),
     g("Cashewnut Roasted", PVS, { itemGroup: "Cashewnut", parentItem: "Roasted and Salted Cashew, Roasted and Salted Cashew - Airlines, Roasted Thai Chilli Cashew" }),
@@ -90,6 +90,10 @@
   const pvsMap = [
     m("Item Group", "Berry Mix"),
     m("Item Group", "Almonds"),
+    // Roasted Almonds is an Item Group of its own in Proj vs SO (Smokey Almonds,
+    // Roasted and Salted Almonds); the fill rate files it inside Item Group
+    // "Almonds". Both belong to the Almonds row.
+    m("Item Group", "Roasted Almonds", "Almonds"),
     m("Item Group", "Dates"),
     m("Item Group", "Munchies"),
     m("Item Group", "Raisins"),

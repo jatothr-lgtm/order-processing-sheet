@@ -80,7 +80,8 @@ decisions:
 | Group | Source | Rule |
 |---|---|---|
 | Berry Mix, Seed Mix | Proj vs SO | `Item Group` **or** `item_parent` = the Group (listed under both in `ops nm1`) |
-| Almonds, Dates, Munchies, Raisins, Pistachio, Walnut | Proj vs SO | `Item Group` = the Group |
+| Dates, Munchies, Raisins, Pistachio, Walnut | Proj vs SO | `Item Group` = the Group |
+| Almonds | Proj vs SO | `Item Group` in Almonds, Roasted Almonds — else NEW MIS ITEM GROUP in the same two |
 | Dry Fruit Combo, Satva Mix, Trail mix, Mexican Peri Peri Snack Mix | Proj vs SO | `item_parent` = the Group |
 | Gifting | Proj vs SO | `Item Group` = Gifting Range |
 | Seeds | Proj vs SO | `Item Group` in Other Seeds, Chia Seeds — else NEW MIS ITEM GROUP in the same two |
@@ -148,17 +149,16 @@ against Parent Item. NEW MIS "Roasted Almonds" sits inside Item Group "Almonds"
 in the fill rate but is an Item Group of its own in Proj vs SO, so a looser
 match would quietly hide it.
 
-As of Oct 2026 about 16,000 kg a month is left over:
+That is how **Roasted Almonds** was found: Smokey Almonds - Airlines and Roasted
+and Salted Almonds, ~5,900 kg a month that the Almonds row excluded because
+Proj vs SO files them under their own Item Group. They are folded into Almonds,
+whose two sides now agree to within 115 kg (40,377 against 40,262 for Oct 2026).
 
-- the **Savoury Mixes** range — Smokey BBQ Party Mix (+ Airlines), Fruit and Nut
-  Mix, Sweet and Salty Mix, Falhari Mix, the two Protein Snack Mixes — and the
-  roasted seed snacks, Roasted & Salted Pumpkin Seeds and the Edamames: ~10,300 kg
-- **Roasted Almonds** — Smokey Almonds - Airlines and Roasted and Salted
-  Almonds: ~5,900 kg. The Almonds row is `Item Group = Almonds`, which in
-  Proj vs SO excludes them; in the fill rate they sit inside Item Group Almonds.
-
-Neither has a row in the Orders Placed sheet. Add Groups for them, or fold
-Roasted Almonds into Almonds, when the sheet should carry them.
+As of Oct 2026 the leftover is ~10,300 kg a month: the **Savoury Mixes** range —
+Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty Mix,
+Falhari Mix, the two Protein Snack Mixes — and the roasted seed snacks, Roasted
+& Salted Pumpkin Seeds and the Edamames. They have no row in the Orders Placed
+sheet at all; add Groups for them when the sheet should carry them.
 
 ## The master is editable
 
