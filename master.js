@@ -12,9 +12,11 @@
  *    Snack Mix and Seed Mix in `ops` is ignored.
  *  - Groups set to "Fill Rate" sum Stock Qty in KGS from the fill rate. Filled
  *    columns must all match; a comma-separated cell matches any of its values.
- *    Dried Fruits and the pack-size rows stay here: Proj vs SO has no column
- *    that splits them (its Item Group has no "Dried Fruits" of its own and it
- *    carries no pack size at all).
+ *    Only the pack-size rows stay here: Proj vs SO carries no pack size at all.
+ *  - Whatever no Group claims lands in a residual row, "Others (not in any
+ *    Group)", which the page adds last and counts in the Grand Total. It is
+ *    computed, not listed here: a label nobody has thought of yet still shows
+ *    up in it.
  *  - Makhana Roasted covers all Roasted & Flavoured Makhana, and Cashewnut
  *    Roasted includes the 50 g packs. The size rows are reported on top, not
  *    carved out — Grand Total is a plain sum of the rows, as in the history.
@@ -57,7 +59,7 @@
     g("Dates", PVS),
     g("Desserts", PVS, { itemGroup: "Desserts" }),
     g("Dry Fruit Combo", PVS),
-    g("Dried Fruits", FR, { itemGroup: "Dried Fruits" }),
+    g("Dried Fruits", PVS, { itemGroup: "Dried Fruits" }),
     g("Fig", PVS, { newMis: "Figs" }),
     g("Gifting", PVS),
     g("Nut Mix", PVS, { parentItem: "Protein Nut Mix - Airlines, Nut Mix - Airlines" }),
@@ -116,6 +118,10 @@
     // label the fill rate carries in NEW MIS ITEM GROUP. The item_parent column
     // has a stray one-row "Gifting" (1 kg), which is what this used to match.
     m("Item Group", "Gifting Range", "Gifting"),
+    // Item Group "Dried Fruits" in the fill rate is cranberries and the Masala
+    // Cranberry packs (plus a few apricot and fig lines cross-tagged into it).
+    // Proj vs SO splits them, so the Group takes all three labels.
+    m("Item Group", "Cranberries", "Dried Fruits"),
     m("item_parent", "Berry Mix"),
     m("item_parent", "Dry Fruit Combo"),
     m("item_parent", "Satva Mix"),
@@ -123,6 +129,8 @@
     m("item_parent", "Mexican Peri Peri Snack Mix"),
     m("item_parent", "Seed Mix"),
     m("item_parent", "Tropical Savoury Mix", "Tropical Savoury Snack Mix"),
+    m("item_parent", "Masala Cranberry", "Dried Fruits"),
+    m("item_parent", "Masala Cranberry - Airlines", "Dried Fruits"),
     m("item_parent", "Protein Nut Mix - Airlines", "Nut Mix"),
     m("item_parent", "Nut Mix - Airlines", "Nut Mix"),
     m("item_parent", "Premium Panchmewa Superfood", "Premium Panchmeva"),

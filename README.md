@@ -42,10 +42,15 @@ cell for both numbers, and the **Workings** sheet has a column each for
 `Proj vs SO kg`, `Fill rate kg` and `Answered by`.
 
 Since SO kgs are what this sheet reports, every Group that Proj vs SO can answer
-is set to *Proj vs SO*. Only two kinds stay on the fill rate, because Proj vs SO
-has no column that can answer them: **Dried Fruits** (Proj vs SO splits the same
-items into Cranberries, Apricots and Figs, with no "Dried Fruits" of its own)
-and the **pack-size rows**, which need `Item Name`.
+is set to *Proj vs SO*. Only the **pack-size rows** stay on the fill rate, because
+Proj vs SO carries no pack size at all.
+
+Whatever no Group claims goes into **`Others (not in any Group)`**, a row the
+page adds after the Groups and counts in the Grand Total. It is computed, never
+listed in the master, so a label nobody has written a rule for yet still lands
+in the sheet instead of disappearing. With the October files the Group rows plus
+that one come to exactly the Proj vs SO file's own total — 9,20,850 kg — and the
+Grand Total is that plus the pack-size rows, which are counted twice on purpose.
 
 **The Proj vs SO side** sums `SO Qty` over the Proj vs SO rows for that month whose
 `Item Group` or `item_parent` matches the Group's mapping rows. A row that
@@ -95,10 +100,11 @@ decisions:
 | Nut Mix | Proj vs SO | `item_parent` in Protein Nut Mix - Airlines, Nut Mix - Airlines — else the same Parent Items |
 | Premium Panchmeva | Proj vs SO | `item_parent` in Premium Panchmewa Superfood (+ Airlines, + IRCTC) — else the same Parent Items |
 | Tropical Savoury Snack Mix | Proj vs SO | `item_parent` = Tropical Savoury Mix — else Parent Item in Tropical Savoury Snack Mix / Tropical Savoury Mix |
-| Dried Fruits | Fill Rate | Item Group = Dried Fruits (overall, separate from Apricot and Fig) |
+| Dried Fruits | Proj vs SO | `Item Group` = Cranberries, `item_parent` in Masala Cranberry (+ Airlines) — else Item Group = Dried Fruits |
 | Cashewnut Roasted 50 g | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Cashew and Item Name has 50 g |
 | Makhana Roasted 14 / 16 / 20 / 51 / 55 / 57 g | Fill Rate | Roasted & Flavoured Makhana and Item Name has that size |
 | Premium Nuts, Dry Fruit Mix Combo 18 g, Oudh Paan Snack Mix, Makhana Pasta | — | no rule, so 0 |
+| Others (not in any Group) | Proj vs SO | everything the rows above do not claim — added by the page, not the master |
 
 Fill-rate lines are included whatever their Workflow State or SO Status.
 
@@ -132,12 +138,13 @@ three things separate them:
   nobody has a row for, simply vanishes — and looks exactly like a month with no
   sales.
 
-The last one is the dangerous one, so it is reported rather than left implicit.
-Under the output table, **Coverage** splits the month's fill rate into the kg
-matched by a Fill Rate Group, the kg sitting under a Proj vs SO Group's mapping
-labels, and the kg no Group covers, with the Item Group / NEW MIS ITEM GROUP /
-Parent Item of every leftover line. The same table is written to the output
-workbook as a **Coverage** sheet, and the leftover raises a check on screen.
+The third one used to be silent, so nothing drops out any more: it goes into the
+`Others (not in any Group)` row, which is counted in the Grand Total. **Coverage**,
+under the output table, lists what is inside that row — every Item Group /
+item_parent (or NEW MIS ITEM GROUP / Parent Item, when the figure came from the
+fill rate) with its rows and kg — beside the fill rate's own three-way split.
+The same goes to the output workbook as a **Coverage** sheet, which carries both
+sides' leftovers.
 
 A Group whose figure is far below the kg the fill rate carries under that
 Group's own name also raises a check: that is what a mapping pointing at the
@@ -154,11 +161,12 @@ and Salted Almonds, ~5,900 kg a month that the Almonds row excluded because
 Proj vs SO files them under their own Item Group. They are folded into Almonds,
 whose two sides now agree to within 115 kg (40,377 against 40,262 for Oct 2026).
 
-As of Oct 2026 the leftover is ~10,300 kg a month: the **Savoury Mixes** range —
-Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty Mix,
-Falhari Mix, the two Protein Snack Mixes — and the roasted seed snacks, Roasted
-& Salted Pumpkin Seeds and the Edamames. They have no row in the Orders Placed
-sheet at all; add Groups for them when the sheet should carry them.
+As of Oct 2026 `Others (not in any Group)` holds ~10,600 kg: the **Savoury Mixes**
+range — Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty
+Mix, Falhari Mix, the two Protein Snack Mixes — and the roasted seed snacks,
+Roasted & Salted Pumpkin Seeds and the Edamames. Give any of them a Group of its
+own and it moves out of that row into its own; until then it is still in the
+total.
 
 ## The master is editable
 

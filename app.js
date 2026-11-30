@@ -262,23 +262,29 @@
   // counted twice on purpose — so the leftover is shown rather than implied.
   function renderCoverage(res) {
     const host = $("coverage");
-    const cov = res.coverage || {};
+    const cov = res.coverage || {}, resid = res.resid || { pvs: {}, fr: {} };
+    const row = res.rows.find(r => r.residual);
     const parts = res.newMonths.filter(m => cov[m]).map(m => {
       const c = cov[m];
       const pct = v => (c.total ? `${(v / c.total * 100).toFixed(1)}%` : "0%");
-      const head = c.leftRows
-        ? `${C.monthLabel(m)} — ${fmtKg(c.leftKg)} kg of the fill rate matches no Group (${pct(c.leftKg)})`
-        : `${C.monthLabel(m)} — every fill-rate line matches a Group`;
-      const rows = c.buckets.map(b => `<tr>
-          <td>${esc(b.itemGroup)}</td><td>${esc(b.newMis)}</td><td>${esc(b.parentItem)}</td>
+      // The residual row's own side: Proj vs SO unless the month is only in the
+      // fill rate. Its breakdown is the one worth showing, whichever side it is.
+      const usedSide = row && row.used ? row.used[m] : C.PVS;
+      const r = (usedSide === C.PVS ? resid.pvs[m] : resid.fr[m]) || { qty: 0, rows: 0, buckets: [] };
+      const head = r.qty
+        ? `${C.monthLabel(m)} — ${fmtKg(r.qty)} kg in "${C.RESIDUAL}"`
+        : `${C.monthLabel(m)} — every line is in a Group`;
+      const pvsCols = usedSide === C.PVS;
+      const body = r.buckets.map(b => `<tr>
+          <td>${esc(b.itemGroup)}</td>${pvsCols ? "" : `<td>${esc(b.newMis)}</td>`}<td>${esc(b.parentItem)}</td>
           <td class="n">${b.rows.toLocaleString("en-IN")}</td><td class="n">${fmtKg(b.qty)}</td>
         </tr>`).join("");
-      const table = c.leftRows
-        ? `<table><thead><tr><th>Item Group</th><th>NEW MIS ITEM GROUP</th><th>Parent Item</th><th class="n">Lines</th><th class="n">Kg</th></tr></thead><tbody>${rows}</tbody></table>`
+      const table = r.buckets.length
+        ? `<table><thead><tr><th>Item Group</th>${pvsCols ? "" : "<th>NEW MIS ITEM GROUP</th>"}<th>${pvsCols ? "item_parent" : "Parent Item"}</th><th class="n">${pvsCols ? "Rows" : "Lines"}</th><th class="n">Kg</th></tr></thead><tbody>${body}</tbody></table>`
         : "";
-      return `<details class="cov"${c.leftKg ? " open" : ""}>
+      return `<details class="cov"${r.qty ? " open" : ""}>
           <summary>${esc(head)}</summary>
-          <p class="bars">Fill rate ${fmtKg(c.total)} kg = ${fmtKg(c.claimed)} kg matched by a Fill Rate Group (${pct(c.claimed)}) + ${fmtKg(c.pvsSide)} kg under a Proj vs SO Group's labels (${pct(c.pvsSide)}, reported as SO Qty instead) + ${fmtKg(c.leftKg)} kg in ${c.leftRows.toLocaleString("en-IN")} lines that no Group covers (${pct(c.leftKg)}).</p>
+          <p class="bars">From ${esc(usedSide)}, in ${r.rows.toLocaleString("en-IN")} ${pvsCols ? "rows" : "lines"}. The fill rate's own ${fmtKg(c.total)} kg splits into ${fmtKg(c.claimed)} kg matched by a fill-rate rule (${pct(c.claimed)}), ${fmtKg(c.pvsSide)} kg under a Group's Proj vs SO labels (${pct(c.pvsSide)}) and ${fmtKg(c.leftKg)} kg no Group covers (${pct(c.leftKg)}).</p>
           ${table}
         </details>`;
     });
@@ -407,6 +413,15 @@
         cv.addRow({ month: C.monthLabel(m), ig: "— matches no Group —", rows: c.leftRows, kg: c.leftKg }).font = bold;
         for (const b of c.buckets) {
           cv.addRow({ month: C.monthLabel(m), ig: b.itemGroup, nm: b.newMis, pi: b.parentItem, rows: b.rows, kg: b.qty });
+        }
+        // The same question on the Proj vs SO side, which is where the residual
+        // row takes its figure from whenever Proj vs SO has the month.
+        const rp = res.resid && res.resid.pvs[m];
+        if (rp) {
+          cv.addRow({ month: C.monthLabel(m), ig: `— Proj vs SO rows in "${C.RESIDUAL}" —`, rows: rp.rows, kg: rp.qty }).font = bold;
+          for (const b of rp.buckets) {
+            cv.addRow({ month: C.monthLabel(m), ig: b.itemGroup, pi: b.parentItem, rows: b.rows, kg: b.qty });
+          }
         }
       }
       cv.getColumn("kg").numFmt = "#,##0.000";

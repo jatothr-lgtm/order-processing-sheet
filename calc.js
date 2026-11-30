@@ -16,6 +16,9 @@
 
   const PVS = "Proj vs SO";
   const FR = "Fill Rate";
+  // The row that carries whatever no Group claims. Named here because the
+  // output, the history matching and the Coverage table all refer to it.
+  const RESIDUAL = "Others (not in any Group)";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const PVS_COLS = ["Month", "Year", "Item Group", "item_parent", "SO Qty"];
@@ -364,6 +367,14 @@
       }
     }
 
+    // Mapping values by column. Proj vs SO's Item Group holds the fill rate's
+    // NEW MIS ITEM GROUP vocabulary and its item_parent holds Parent Item, so
+    // the same two sets answer "does any Group claim this line?" on both sides.
+    const mapIG = new Set(), mapIP = new Set();
+    for (const conds of pvsRules.values()) {
+      for (const c of conds) (c.field === "itemGroup" ? mapIG : mapIP).add(c.value);
+    }
+
     const missingPvsMonths = pvs ? months.filter(m => !pvs.months.has(m)) : months.slice();
     const noRule = [];
     const rows = [];
@@ -465,16 +476,10 @@
       const shown = (col, v) => fr.labels[col].get(v) || v || "(blank)";
       // A Group answered from Proj vs SO brings SO Qty, so its fill-rate lines
       // are matched by no fill-rate rule. They are not missing from the output
-      // though: the mapping values are the same labels the fill rate carries,
-      // column for column — Proj vs SO's Item Group holds the fill rate's NEW
-      // MIS ITEM GROUP vocabulary and its item_parent holds Parent Item. The
-      // columns are kept apart on purpose: NEW MIS "Roasted Almonds" sits
-      // inside Item Group "Almonds" in the fill rate but is its own Item Group
-      // in Proj vs SO, so a loose match would hide it.
-      const mapNewMis = new Set(), mapParent = new Set();
-      for (const conds of pvsRules.values()) {
-        for (const c of conds) (c.field === "itemGroup" ? mapNewMis : mapParent).add(c.value);
-      }
+      // though: a line under one of its mapping labels is counted as that
+      // side's. The two columns are kept apart on purpose — NEW MIS "Roasted
+      // Almonds" sits inside Item Group "Almonds" in the fill rate but is its
+      // own Item Group in Proj vs SO, so a loose match would hide it.
       for (const m of months) {
         const buckets = new Map();
         let total = 0, claimed = 0, claimedRows = 0, pvsSide = 0, pvsSideRows = 0, leftKg = 0, leftRows = 0;
@@ -482,7 +487,7 @@
           if (row.month !== m) continue;
           total += row.qty;
           if (frRules.some(tests => tests.every(t => t(row)))) { claimed += row.qty; claimedRows++; continue; }
-          if (mapNewMis.has(row.newMis) || mapParent.has(row.parentItem)) {
+          if (mapIG.has(row.newMis) || mapIP.has(row.parentItem)) {
             pvsSide += row.qty; pvsSideRows++; continue;
           }
           leftKg += row.qty; leftRows++;
@@ -501,11 +506,61 @@
           pvsSide: toGram(pvsSide), pvsSideRows,
           leftKg: toGram(leftKg), leftRows, buckets: list,
         };
-        if (leftRows) {
-          const top = list.slice(0, 3).map(b => `${b.parentItem} ${fmt(b.qty)} kg`).join(", ");
-          warn(`${monthLabel(m)}: ${fmt(leftKg)} kg of fill rate (${fmt(leftRows)} lines, ${pct(leftKg, total)} of the file) matches no Group — largest: ${top}.`);
+      }
+    }
+
+    // ── the residual row ──────────────────────────────────────────
+    // Whatever no Group claims is reported rather than dropped: a row added
+    // last, counted in the Grand Total, so the sheet covers the whole file even
+    // when a label nobody has written a rule for turns up. It follows the same
+    // preference as the Groups — Proj vs SO unless the month is only in the
+    // fill rate — and the Coverage table below says what is inside it.
+    const resid = { pvs: {}, fr: {} };
+    if (pvs) {
+      for (const m of months) {
+        const buckets = new Map();
+        let qty = 0, rows2 = 0;
+        for (const row of pvs.rows) {
+          if (row.month !== m) continue;
+          if (mapIG.has(row.itemGroup) || mapIP.has(row.itemParent)) continue;
+          qty += row.qty; rows2++;
+          const key = `${row.itemGroup}|${row.itemParent}`;
+          const b = buckets.get(key) || {
+            itemGroup: pvs.labels["Item Group"].get(row.itemGroup) || row.itemGroup || "(blank)",
+            parentItem: pvs.labels.item_parent.get(row.itemParent) || row.itemParent || "(blank)",
+            rows: 0, qty: 0,
+          };
+          b.rows++; b.qty = toGram(b.qty + row.qty); buckets.set(key, b);
+        }
+        resid.pvs[m] = { qty: toGram(qty), rows: rows2, buckets: [...buckets.values()].sort((a, b) => b.qty - a.qty) };
+      }
+    }
+    for (const m of months) {
+      const c = coverage[m];
+      resid.fr[m] = c ? { qty: c.leftKg, rows: c.leftRows, buckets: c.buckets } : { qty: 0, rows: 0, buckets: [] };
+    }
+
+    {
+      const values = {}, exact = {}, matched = {}, used = {}, pvsVal = {}, frVal = {};
+      for (const m of months) {
+        const p = resid.pvs[m], f = resid.fr[m];
+        pvsVal[m] = p ? p.qty : null;
+        frVal[m] = f.qty;
+        const pick = p && p.rows > 0 ? PVS : (f.rows > 0 ? FR : (p ? PVS : FR));
+        const side = pick === PVS ? p : f;
+        used[m] = pick;
+        values[m] = pick === PVS && missingPvsMonths.includes(m) ? null : (side ? side.qty : 0);
+        exact[m] = side ? side.qty : 0;
+        matched[m] = side ? side.rows : 0;
+        if (side && side.qty) {
+          const top = side.buckets.slice(0, 3).map(b => `${b.parentItem} ${fmt(b.qty)} kg`).join(", ");
+          info(`${monthLabel(m)}: ${fmt(side.qty)} kg sits in "${RESIDUAL}" — no Group claims it. Largest: ${top}.`);
         }
       }
+      rows.push({
+        group: RESIDUAL, source: PVS, residual: true,
+        rule: "everything no Group above claims", values, exact, matched, used, pvsVal, frVal, history: false,
+      });
     }
 
     // A Group whose own name is a label in the fill rate and whose figure is
@@ -589,7 +644,7 @@
       totalFrom[m] = "sum";
     }
 
-    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, coverage, notes };
+    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, coverage, resid, notes };
   }
 
   const fmt = n => Math.round(n).toLocaleString("en-IN");
@@ -662,7 +717,7 @@
   }
 
   return {
-    PVS, FR, PVS_COLS, FR_COLS, GROUP_HEADERS, MAP_HEADERS,
+    PVS, FR, RESIDUAL, PVS_COLS, FR_COLS, GROUP_HEADERS, MAP_HEADERS,
     norm, clean, parseYM, pvsMonth, monthKey, keyParts, monthLabel, nameTest,
     detect, readWorkbook, readProjVsSo, readFillRate, readPrevious, compute,
     masterToSheets, readMaster, normaliseMaster,
