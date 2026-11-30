@@ -33,11 +33,25 @@ a month; those are left out and reported with their kg.
 
 The month is the fill rate's month. Proj vs SO is read for that same month.
 
-**Proj vs SO Groups** sum `SO Qty` over the Proj vs SO rows for that month whose
+Both sides are worked out for every Group and **`Source` is a preference, not an
+either/or**. A Group set to *Proj vs SO* takes `SO Qty` and drops to its
+fill-rate rule only for a month Proj vs SO cannot answer — no mapping row, no
+rows matched, or the month missing from the file altogether. A Group set to
+*Fill Rate* does the reverse. The figure says which side answered it: hover a
+cell for both numbers, and the **Workings** sheet has a column each for
+`Proj vs SO kg`, `Fill rate kg` and `Answered by`.
+
+Since SO kgs are what this sheet reports, every Group that Proj vs SO can answer
+is set to *Proj vs SO*. Only two kinds stay on the fill rate, because Proj vs SO
+has no column that can answer them: **Dried Fruits** (Proj vs SO splits the same
+items into Cranberries, Apricots and Figs, with no "Dried Fruits" of its own)
+and the **pack-size rows**, which need `Item Name`.
+
+**The Proj vs SO side** sums `SO Qty` over the Proj vs SO rows for that month whose
 `Item Group` or `item_parent` matches the Group's mapping rows. A row that
 matches more than one mapping row of the same Group counts once.
 
-**Fill Rate Groups** sum `Stock Qty in KGS` over the fill-rate lines that match
+**The fill-rate side** sums `Stock Qty in KGS` over the fill-rate lines that match
 **every** filled filter column (`Item Group`, `NEW MIS ITEM GROUP`, `Parent Item`,
 `Item Name contains`). A cell listing several values separated by commas matches
 **any** of them. Text is compared ignoring case and extra spaces, so
@@ -69,21 +83,21 @@ decisions:
 | Almonds, Dates, Munchies, Raisins, Pistachio, Walnut | Proj vs SO | `Item Group` = the Group |
 | Dry Fruit Combo, Satva Mix, Trail mix, Mexican Peri Peri Snack Mix | Proj vs SO | `item_parent` = the Group |
 | Gifting | Proj vs SO | `Item Group` = Gifting Range |
-| Seeds | Fill Rate | NEW MIS ITEM GROUP in Other Seeds, Chia Seeds |
-| Tropical Savoury Snack Mix | Fill Rate | Parent Item in Tropical Savoury Snack Mix / Tropical Savoury Mix |
-| Apricot | Fill Rate | NEW MIS ITEM GROUP = Apricots |
-| Fig | Fill Rate | NEW MIS ITEM GROUP = Figs |
-| Cashewnut Retail | Fill Rate | Item Group = Cashewnut and Parent Item in Premium W320 / Popular W400 / Premium W240 |
-| Cashewnut Roasted | Fill Rate | Item Group = Cashewnut and Parent Item in Roasted and Salted Cashew (+ Airlines), Roasted Thai Chilli Cashew — **includes** the 50 g packs |
-| Cashewnut Roasted 50 g | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Cashew and Item Name has 50 g |
-| Desserts | Fill Rate | Item Group = Desserts |
+| Seeds | Proj vs SO | `Item Group` in Other Seeds, Chia Seeds — else NEW MIS ITEM GROUP in the same two |
+| Desserts | Proj vs SO | `Item Group` in Healthy Desserts, Date Melts — else Item Group = Desserts |
+| Apricot | Proj vs SO | `Item Group` = Apricots — else NEW MIS ITEM GROUP = Apricots |
+| Fig | Proj vs SO | `Item Group` = Figs — else NEW MIS ITEM GROUP = Figs |
+| Cashewnut Retail | Proj vs SO | `Item Group` = Cashew — else Item Group = Cashewnut and Parent Item in Premium W320 / Popular W400 / Premium W240 |
+| Cashewnut Roasted | Proj vs SO | `Item Group` = Roasted & Flavoured Cashew — else Item Group = Cashewnut and Parent Item in Roasted and Salted Cashew (+ Airlines), Roasted Thai Chilli Cashew — **includes** the 50 g packs |
+| Makhana Retail | Proj vs SO | `Item Group` = Makhana Raw — else NEW MIS ITEM GROUP = Makhana Raw |
+| Makhana Roasted | Proj vs SO | `Item Group` = Roasted & Flavoured Makhana — else the same in NEW MIS ITEM GROUP — **all** sizes |
+| Nut Mix | Proj vs SO | `item_parent` in Protein Nut Mix - Airlines, Nut Mix - Airlines — else the same Parent Items |
+| Premium Panchmeva | Proj vs SO | `item_parent` in Premium Panchmewa Superfood (+ Airlines, + IRCTC) — else the same Parent Items |
+| Tropical Savoury Snack Mix | Proj vs SO | `item_parent` = Tropical Savoury Mix — else Parent Item in Tropical Savoury Snack Mix / Tropical Savoury Mix |
 | Dried Fruits | Fill Rate | Item Group = Dried Fruits (overall, separate from Apricot and Fig) |
-| Nut Mix | Fill Rate | Parent Item in Protein Nut Mix - Airlines, Nut Mix - Airlines |
-| Premium Panchmeva | Fill Rate | Parent Item in Premium Panchmewa Superfood (+ Airlines, + IRCTC) |
-| Makhana Retail | Fill Rate | NEW MIS ITEM GROUP = Makhana Raw |
-| Makhana Roasted | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Makhana — **all** sizes |
+| Cashewnut Roasted 50 g | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Cashew and Item Name has 50 g |
 | Makhana Roasted 14 / 16 / 20 / 51 / 55 / 57 g | Fill Rate | Roasted & Flavoured Makhana and Item Name has that size |
-| Premium Nuts, Dry Fruit Mix Combo 18 g, Oudh Paan Snack Mix, Makhana Pasta | Fill Rate | no rule, so 0 |
+| Premium Nuts, Dry Fruit Mix Combo 18 g, Oudh Paan Snack Mix, Makhana Pasta | — | no rule, so 0 |
 
 Fill-rate lines are included whatever their Workflow State or SO Status.
 
@@ -128,12 +142,23 @@ A Group whose figure is far below the kg the fill rate carries under that
 Group's own name also raises a check: that is what a mapping pointing at the
 wrong column looks like.
 
-As of Oct 2026 about 10,000 kg a month is left over, almost all of it the
-Savoury Mixes range (Smokey BBQ Party Mix, Fruit and Nut Mix, Sweet and Salty
-Mix, Falhari Mix, the Protein Snack Mixes) plus the roasted seed snacks
-(Roasted & Salted Pumpkin Seeds, Salted and Roasted Edamame). They have no row
-in the Orders Placed sheet at all; add Groups for them when the sheet should
-carry them.
+The two columns are kept apart on purpose: a Proj vs SO mapping on `Item Group`
+is checked against the fill rate's NEW MIS ITEM GROUP and one on `item_parent`
+against Parent Item. NEW MIS "Roasted Almonds" sits inside Item Group "Almonds"
+in the fill rate but is an Item Group of its own in Proj vs SO, so a looser
+match would quietly hide it.
+
+As of Oct 2026 about 16,000 kg a month is left over:
+
+- the **Savoury Mixes** range — Smokey BBQ Party Mix (+ Airlines), Fruit and Nut
+  Mix, Sweet and Salty Mix, Falhari Mix, the two Protein Snack Mixes — and the
+  roasted seed snacks, Roasted & Salted Pumpkin Seeds and the Edamames: ~10,300 kg
+- **Roasted Almonds** — Smokey Almonds - Airlines and Roasted and Salted
+  Almonds: ~5,900 kg. The Almonds row is `Item Group = Almonds`, which in
+  Proj vs SO excludes them; in the fill rate they sit inside Item Group Almonds.
+
+Neither has a row in the Orders Placed sheet. Add Groups for them, or fold
+Roasted Almonds into Almonds, when the sheet should carry them.
 
 ## The master is editable
 
@@ -156,7 +181,7 @@ Mistakes are flagged rather than turned into a silent 0:
 | Sheet | What it holds |
 |---|---|
 | **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, Grand Total Kgs (`SUM`) and Tons (`ROUND`) |
-| **Workings** | Each Group's rule, the number of source rows it matched and the unrounded kg |
+| **Workings** | Each Group's rule, which side answered it, both sides' kg and the unrounded kg used |
 | **Coverage** | The month's fill rate split into matched, Proj vs SO side and uncovered, with every uncovered label |
 | **Notes** | The files and sheets used, and every check raised on screen |
 | **Master - Groups**, **Master - Proj vs SO** | The master used for this output |

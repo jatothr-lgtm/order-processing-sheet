@@ -354,7 +354,8 @@
       if (!value) continue;
       const g = byName.get(norm(gName));
       if (!g) { warn(`Proj vs SO mapping "${clean(r.value)}" points to Group "${gName}", which is not in the Groups list.`); continue; }
-      if (g.source !== PVS) { warn(`Proj vs SO mapping "${clean(r.value)}" points to "${g.group}", whose Source is Fill Rate — the mapping is not used.`); continue; }
+      // A mapping on a Group whose Source is Fill Rate is still read: it is that
+      // Group's fallback for a month the fill rate cannot answer.
       const colLabel = field === "itemGroup" ? "Item Group" : "item_parent";
       if (!pvsRules.has(g.group)) pvsRules.set(g.group, []);
       pvsRules.get(g.group).push({ field, value, label: `${colLabel} = ${clean(r.value)}`, colLabel, raw: clean(r.value) });
@@ -368,43 +369,78 @@
     const rows = [];
     const frRules = [];
 
+    // Both sides are computed for every Group and `Source` is the preference,
+    // not an either/or: a Group set to Proj vs SO takes SO Qty and drops to its
+    // fill-rate rule only for a month Proj vs SO cannot answer (no mapping, no
+    // rows, month absent), and the other way round. Which side a figure came
+    // from is kept per month so the output can say so.
     for (const g of groups) {
-      const values = {}, exact = {}, matched = {};
-      months.forEach(m => { exact[m] = 0; matched[m] = 0; });
-      let rule;
+      const side = {
+        [PVS]: { has: false, text: null, val: {}, rows: {} },
+        [FR]: { has: false, text: null, val: {}, rows: {} },
+      };
+      for (const k of [PVS, FR]) months.forEach(m => { side[k].val[m] = 0; side[k].rows[m] = 0; });
 
-      if (g.source === FR) {
-        const fr1 = compileFillRate(g.raw);
-        rule = fr1.text;
-        if (fr) {
-          for (const { label, list, shown } of fr1.lists) {
-            list.forEach((v, i) => {
-              if (!fr.labels[label].has(v)) warn(`${g.group}: ${label} "${shown[i]}" does not appear anywhere in the fill rate.`);
-            });
-          }
+      // Fill-rate side.
+      const fr1 = compileFillRate(g.raw);
+      if (fr) {
+        for (const { label, list, shown } of fr1.lists) {
+          list.forEach((v, i) => {
+            if (!fr.labels[label].has(v)) warn(`${g.group}: ${label} "${shown[i]}" does not appear anywhere in the fill rate.`);
+          });
         }
-        if (!fr1.tests.length) noRule.push(g.group);
-        else if (fr) {
-          frRules.push(fr1.tests);
-          for (const row of fr.rows) {
-            if (!(row.month in exact)) continue;
-            if (fr1.tests.every(t => t(row))) { exact[row.month] += row.qty; matched[row.month]++; }
-          }
-        }
-        months.forEach(m => { values[m] = toGram(exact[m]); });
-      } else {
-        const conds = pvsRules.get(g.group) || [];
-        rule = conds.length ? `SO Qty where ${conds.map(c => c.label).join(" OR ")}` : "no Proj vs SO mapping — 0";
-        if (!conds.length) warn(`${g.group} is a Proj vs SO Group with no mapping row, so it shows 0.`);
-        if (pvs && conds.length) {
-          for (const row of pvs.rows) {
-            if (!(row.month in exact)) continue;
-            if (conds.some(c => row[c.field] === c.value)) { exact[row.month] += row.qty; matched[row.month]++; }
-          }
-        }
-        months.forEach(m => { values[m] = missingPvsMonths.includes(m) ? null : toGram(exact[m]); });
       }
-      rows.push({ group: g.group, source: g.source, rule, values, exact, matched, history: false });
+      if (fr1.tests.length) {
+        side[FR].has = true;
+        side[FR].text = fr1.text;
+        frRules.push(fr1.tests);
+        if (fr) {
+          for (const row of fr.rows) {
+            if (!(row.month in side[FR].val)) continue;
+            if (fr1.tests.every(t => t(row))) { side[FR].val[row.month] += row.qty; side[FR].rows[row.month]++; }
+          }
+        }
+      }
+
+      // Proj vs SO side.
+      const conds = pvsRules.get(g.group) || [];
+      if (conds.length) {
+        side[PVS].has = true;
+        side[PVS].text = `SO Qty where ${conds.map(c => c.label).join(" OR ")}`;
+        if (pvs) {
+          for (const row of pvs.rows) {
+            if (!(row.month in side[PVS].val)) continue;
+            if (conds.some(c => row[c.field] === c.value)) { side[PVS].val[row.month] += row.qty; side[PVS].rows[row.month]++; }
+          }
+        }
+      }
+
+      const order = g.source === PVS ? [PVS, FR] : [FR, PVS];
+      if (!side[PVS].has && !side[FR].has) noRule.push(g.group);
+      else if (g.source === PVS && !side[PVS].has) {
+        warn(`${g.group} is a Proj vs SO Group with no mapping row, so ${side[FR].has ? "its fill-rate rule is used instead" : "it shows 0"}.`);
+      }
+
+      const values = {}, exact = {}, matched = {}, used = {}, pvsVal = {}, frVal = {};
+      for (const m of months) {
+        pvsVal[m] = side[PVS].has ? toGram(side[PVS].val[m]) : null;
+        frVal[m] = side[FR].has ? toGram(side[FR].val[m]) : null;
+        // The preferred side wins when it actually matched something this
+        // month; a side that matched nothing hands over rather than reporting 0.
+        const pick = order.find(k => side[k].has && side[k].rows[m] > 0) || order.find(k => side[k].has) || null;
+        used[m] = pick;
+        if (!pick) { values[m] = 0; exact[m] = 0; matched[m] = 0; continue; }
+        const blank = pick === PVS && missingPvsMonths.includes(m);
+        values[m] = blank ? null : toGram(side[pick].val[m]);
+        exact[m] = side[pick].val[m];
+        matched[m] = side[pick].rows[m];
+      }
+
+      const texts = order.map(k => side[k].text).filter(Boolean);
+      const rule = texts.length
+        ? texts[0] + (texts[1] ? ` — else ${texts[1]}` : "")
+        : "no rule — 0";
+      rows.push({ group: g.group, source: g.source, rule, values, exact, matched, used, pvsVal, frVal, history: false });
     }
 
     if (noRule.length) info(`No rule, so 0: ${noRule.join(", ")}.`);
@@ -427,13 +463,18 @@
     const coverage = {};
     if (fr) {
       const shown = (col, v) => fr.labels[col].get(v) || v || "(blank)";
-      // Proj vs SO Groups bring SO Qty, so their fill-rate lines are matched by
-      // no fill-rate rule. They are not missing from the output though: the
-      // mapping values are the same labels the fill rate carries (Proj vs SO's
-      // Item Group column holds the fill rate's NEW MIS ITEM GROUP vocabulary),
-      // so a line under one of them is counted as that side's.
-      const mapValues = new Set();
-      for (const conds of pvsRules.values()) for (const c of conds) mapValues.add(c.value);
+      // A Group answered from Proj vs SO brings SO Qty, so its fill-rate lines
+      // are matched by no fill-rate rule. They are not missing from the output
+      // though: the mapping values are the same labels the fill rate carries,
+      // column for column — Proj vs SO's Item Group holds the fill rate's NEW
+      // MIS ITEM GROUP vocabulary and its item_parent holds Parent Item. The
+      // columns are kept apart on purpose: NEW MIS "Roasted Almonds" sits
+      // inside Item Group "Almonds" in the fill rate but is its own Item Group
+      // in Proj vs SO, so a loose match would hide it.
+      const mapNewMis = new Set(), mapParent = new Set();
+      for (const conds of pvsRules.values()) {
+        for (const c of conds) (c.field === "itemGroup" ? mapNewMis : mapParent).add(c.value);
+      }
       for (const m of months) {
         const buckets = new Map();
         let total = 0, claimed = 0, claimedRows = 0, pvsSide = 0, pvsSideRows = 0, leftKg = 0, leftRows = 0;
@@ -441,7 +482,7 @@
           if (row.month !== m) continue;
           total += row.qty;
           if (frRules.some(tests => tests.every(t => t(row)))) { claimed += row.qty; claimedRows++; continue; }
-          if (mapValues.has(row.itemGroup) || mapValues.has(row.newMis) || mapValues.has(row.parentItem)) {
+          if (mapNewMis.has(row.newMis) || mapParent.has(row.parentItem)) {
             pvsSide += row.qty; pvsSideRows++; continue;
           }
           leftKg += row.qty; leftRows++;

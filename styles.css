@@ -157,3 +157,6 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
 #coverage table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
 #coverage th, #coverage td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 #coverage td.n, #coverage th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A figure the other source answered — Source is a preference, not a promise. */
+td.flip { box-shadow: inset 2px 0 0 var(--amber); }

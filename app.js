@@ -230,8 +230,12 @@
         <td class="rule">${esc(r.rule)}</td>
         ${cols.map(c => {
           const v = r.values[c.m];
-          const tip = c.cls === "new" && r.matched[c.m] != null ? ` title="${r.matched[c.m].toLocaleString("en-IN")} source rows"` : "";
-          return `<td class="n ${c.cls}"${tip}>${v == null ? '<span class="blank">—</span>' : fmtKg(v)}</td>`;
+          const used = r.used && r.used[c.m];
+          const tip = c.cls === "new" && r.matched[c.m] != null
+            ? ` title="${r.matched[c.m].toLocaleString("en-IN")} source rows${used ? " — from " + used : ""}${other(r, c.m)}"`
+            : "";
+          const flip = c.cls === "new" && used && used !== r.source ? ' class="n new flip"' : ` class="n ${c.cls}"`;
+          return `<td${flip}${tip}>${v == null ? '<span class="blank">—</span>' : fmtKg(v)}</td>`;
         }).join("")}
       </tr>`).join("");
     const foot = `<tr class="total"><td colspan="3">Grand Total Kgs</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalKg[c.m])}</td>`).join("")}</tr>
@@ -242,6 +246,16 @@
     empty.hidden = true;
     btn.disabled = false;
   }
+
+  // Both sides of a figure, for the cell's tooltip: "Proj vs SO 41,936 kg ·
+  // fill rate 41,198 kg" makes the two sources comparable without a second table.
+  const other = (r, m) => {
+    const p = r.pvsVal && r.pvsVal[m], f = r.frVal && r.frVal[m];
+    const bits = [];
+    if (p != null) bits.push(`Proj vs SO ${fmtKg(p)} kg`);
+    if (f != null) bits.push(`fill rate ${fmtKg(f)} kg`);
+    return bits.length > 1 ? ` (${bits.join(" · ")})` : "";
+  };
 
   // What the Groups do not claim. The Grand Total is not the fill rate's total
   // — Proj vs SO Groups bring SO Qty instead of kg and the size rows are
@@ -352,16 +366,24 @@
       { header: "Group", key: "group", width: 30 },
       { header: "Source", key: "source", width: 13 },
       { header: "Rule", key: "rule", width: 90 },
+      { header: "Answered by", key: "used", width: 13 },
       { header: "Source rows", key: "rows", width: 12 },
+      { header: "Proj vs SO kg", key: "pvs", width: 15 },
+      { header: "Fill rate kg", key: "fr", width: 15 },
       { header: "Kg (unrounded)", key: "kg", width: 16 },
     ];
     for (const m of res.newMonths) {
       for (const r of res.rows) {
         if (r.history) continue;
-        wk.addRow({ month: C.monthLabel(m), group: r.group, source: r.source, rule: r.rule, rows: r.matched[m], kg: r.values[m] });
+        wk.addRow({
+          month: C.monthLabel(m), group: r.group, source: r.source, rule: r.rule,
+          used: (r.used && r.used[m]) || "", rows: r.matched[m],
+          pvs: r.pvsVal ? r.pvsVal[m] : null, fr: r.frVal ? r.frVal[m] : null,
+          kg: r.values[m],
+        });
       }
     }
-    wk.getColumn("kg").numFmt = "#,##0.000";
+    ["kg", "pvs", "fr"].forEach(k => { wk.getColumn(k).numFmt = "#,##0.000"; });
     wk.getRow(1).font = bold;
 
     // Coverage: the fill-rate kg no Group claims, so the gap between the fill

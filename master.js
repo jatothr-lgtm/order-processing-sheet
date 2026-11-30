@@ -3,13 +3,18 @@
  * Built from the `ops` and `ops nm1` tabs of the working file, with the
  * decisions taken when the rules were reviewed:
  *
- *  - Groups whose source is "Proj vs SO" take SO Qty from the Proj vs SO file,
- *    matched through `pvsMap` (the `ops nm1` tab). A Group listed there under
- *    both Item Group and item_parent counts a row once if it matches either.
- *    The stray "Roasted & Flavoured Makhana" written against Walnut, Mexican
- *    Peri Peri Snack Mix and Seed Mix in `ops` is ignored.
- *  - Every other Group sums Stock Qty in KGS from the fill rate. Filled columns
- *    must all match; a comma-separated cell matches any of its values.
+ *  - `Source` is a preference, not an either/or. Every Group that Proj vs SO
+ *    can answer is set to "Proj vs SO": it takes SO Qty, matched through
+ *    `pvsMap` (the `ops nm1` tab), and falls back to its fill-rate rule only
+ *    for a month Proj vs SO cannot answer. A Group listed under both Item Group
+ *    and item_parent counts a row once if it matches either. The stray
+ *    "Roasted & Flavoured Makhana" written against Walnut, Mexican Peri Peri
+ *    Snack Mix and Seed Mix in `ops` is ignored.
+ *  - Groups set to "Fill Rate" sum Stock Qty in KGS from the fill rate. Filled
+ *    columns must all match; a comma-separated cell matches any of its values.
+ *    Dried Fruits and the pack-size rows stay here: Proj vs SO has no column
+ *    that splits them (its Item Group has no "Dried Fruits" of its own and it
+ *    carries no pack size at all).
  *  - Makhana Roasted covers all Roasted & Flavoured Makhana, and Cashewnut
  *    Roasted includes the 50 g packs. The size rows are reported on top, not
  *    carved out — Grand Total is a plain sum of the rows, as in the history.
@@ -42,26 +47,26 @@
   });
 
   const groups = [
-    g("Seeds", FR, { newMis: "Other Seeds, Chia Seeds" }),
-    g("Tropical Savoury Snack Mix", FR, { parentItem: "Tropical Savoury Snack Mix, Tropical Savoury Mix" }),
+    g("Seeds", PVS, { newMis: "Other Seeds, Chia Seeds" }),
+    g("Tropical Savoury Snack Mix", PVS, { parentItem: "Tropical Savoury Snack Mix, Tropical Savoury Mix" }),
     g("Berry Mix", PVS),
     g("Almonds", PVS),
-    g("Apricot", FR, { newMis: "Apricots" }),
-    g("Cashewnut Retail", FR, { itemGroup: "Cashewnut", parentItem: "Premium W320 Cashew, Popular W400 Cashew, Premium W240 cashew" }),
-    g("Cashewnut Roasted", FR, { itemGroup: "Cashewnut", parentItem: "Roasted and Salted Cashew, Roasted and Salted Cashew - Airlines, Roasted Thai Chilli Cashew" }),
+    g("Apricot", PVS, { newMis: "Apricots" }),
+    g("Cashewnut Retail", PVS, { itemGroup: "Cashewnut", parentItem: "Premium W320 Cashew, Popular W400 Cashew, Premium W240 cashew" }),
+    g("Cashewnut Roasted", PVS, { itemGroup: "Cashewnut", parentItem: "Roasted and Salted Cashew, Roasted and Salted Cashew - Airlines, Roasted Thai Chilli Cashew" }),
     g("Dates", PVS),
-    g("Desserts", FR, { itemGroup: "Desserts" }),
+    g("Desserts", PVS, { itemGroup: "Desserts" }),
     g("Dry Fruit Combo", PVS),
     g("Dried Fruits", FR, { itemGroup: "Dried Fruits" }),
-    g("Fig", FR, { newMis: "Figs" }),
+    g("Fig", PVS, { newMis: "Figs" }),
     g("Gifting", PVS),
-    g("Nut Mix", FR, { parentItem: "Protein Nut Mix - Airlines, Nut Mix - Airlines" }),
-    g("Makhana Retail", FR, { newMis: "Makhana Raw" }),
-    g("Makhana Roasted", FR, { newMis: RFM }),
+    g("Nut Mix", PVS, { parentItem: "Protein Nut Mix - Airlines, Nut Mix - Airlines" }),
+    g("Makhana Retail", PVS, { newMis: "Makhana Raw" }),
+    g("Makhana Roasted", PVS, { newMis: RFM }),
     g("Makhana Roasted 16 g", FR, { newMis: RFM, itemName: "16 g" }),
     g("Makhana Roasted 51 g", FR, { newMis: RFM, itemName: "51 g" }),
     g("Munchies", PVS),
-    g("Premium Panchmeva", FR, { parentItem: "Premium Panchmewa Superfood, Premium Panchmewa Superfood - Airlines, Premium Panchmewa Superfood - IRCTC" }),
+    g("Premium Panchmeva", PVS, { parentItem: "Premium Panchmewa Superfood, Premium Panchmewa Superfood - Airlines, Premium Panchmewa Superfood - IRCTC" }),
     g("Premium Nuts", FR),
     g("Raisins", PVS),
     g("Satva Mix", PVS),
@@ -91,6 +96,18 @@
     m("Item Group", "Pistachio"),
     m("Item Group", "Walnut"),
     m("Item Group", "Seed Mix"),
+    m("Item Group", "Apricots", "Apricot"),
+    m("Item Group", "Figs", "Fig"),
+    m("Item Group", "Cashew", "Cashewnut Retail"),
+    m("Item Group", "Roasted & Flavoured Cashew", "Cashewnut Roasted"),
+    m("Item Group", "Makhana Raw", "Makhana Retail"),
+    m("Item Group", "Roasted & Flavoured Makhana", "Makhana Roasted"),
+    m("Item Group", "Other Seeds", "Seeds"),
+    m("Item Group", "Chia Seeds", "Seeds"),
+    // Item Group "Healthy Desserts" plus "Date Melts" is exactly the fill rate's
+    // Item Group "Desserts": the fill rate files both under NEW MIS ITEM GROUP.
+    m("Item Group", "Healthy Desserts", "Desserts"),
+    m("Item Group", "Date Melts", "Desserts"),
     // Gifting is "Gifting Range" in the Proj vs SO Item Group column, the same
     // label the fill rate carries in NEW MIS ITEM GROUP. The item_parent column
     // has a stray one-row "Gifting" (1 kg), which is what this used to match.
@@ -101,6 +118,12 @@
     m("item_parent", "Trail mix"),
     m("item_parent", "Mexican Peri Peri Snack Mix"),
     m("item_parent", "Seed Mix"),
+    m("item_parent", "Tropical Savoury Mix", "Tropical Savoury Snack Mix"),
+    m("item_parent", "Protein Nut Mix - Airlines", "Nut Mix"),
+    m("item_parent", "Nut Mix - Airlines", "Nut Mix"),
+    m("item_parent", "Premium Panchmewa Superfood", "Premium Panchmeva"),
+    m("item_parent", "Premium Panchmewa Superfood - Airlines", "Premium Panchmeva"),
+    m("item_parent", "Premium Panchmewa Superfood - IRCTC", "Premium Panchmeva"),
   ];
 
   const DEFAULT_MASTER = { groups, pvsMap };
