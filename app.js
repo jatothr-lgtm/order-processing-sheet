@@ -203,6 +203,7 @@
     const notes = $("notes"), wrap = $("outWrap"), empty = $("outEmpty"), btn = $("btnDownload");
     if (!res || !res.newMonths.length) {
       notes.innerHTML = "";
+      $("coverage").innerHTML = "";
       wrap.hidden = true;
       empty.hidden = false;
       btn.disabled = true;
@@ -236,9 +237,38 @@
     const foot = `<tr class="total"><td colspan="3">Grand Total Kgs</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalKg[c.m])}</td>`).join("")}</tr>
       <tr class="total"><td colspan="3">Grand Total Tons</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalTons[c.m])}</td>`).join("")}</tr>`;
     $("outTable").innerHTML = `${head}<tbody>${body}${foot}</tbody>`;
+    renderCoverage(res);
     wrap.hidden = false;
     empty.hidden = true;
     btn.disabled = false;
+  }
+
+  // What the Groups do not claim. The Grand Total is not the fill rate's total
+  // — Proj vs SO Groups bring SO Qty instead of kg and the size rows are
+  // counted twice on purpose — so the leftover is shown rather than implied.
+  function renderCoverage(res) {
+    const host = $("coverage");
+    const cov = res.coverage || {};
+    const parts = res.newMonths.filter(m => cov[m]).map(m => {
+      const c = cov[m];
+      const pct = v => (c.total ? `${(v / c.total * 100).toFixed(1)}%` : "0%");
+      const head = c.leftRows
+        ? `${C.monthLabel(m)} — ${fmtKg(c.leftKg)} kg of the fill rate matches no Group (${pct(c.leftKg)})`
+        : `${C.monthLabel(m)} — every fill-rate line matches a Group`;
+      const rows = c.buckets.map(b => `<tr>
+          <td>${esc(b.itemGroup)}</td><td>${esc(b.newMis)}</td><td>${esc(b.parentItem)}</td>
+          <td class="n">${b.rows.toLocaleString("en-IN")}</td><td class="n">${fmtKg(b.qty)}</td>
+        </tr>`).join("");
+      const table = c.leftRows
+        ? `<table><thead><tr><th>Item Group</th><th>NEW MIS ITEM GROUP</th><th>Parent Item</th><th class="n">Lines</th><th class="n">Kg</th></tr></thead><tbody>${rows}</tbody></table>`
+        : "";
+      return `<details class="cov"${c.leftKg ? " open" : ""}>
+          <summary>${esc(head)}</summary>
+          <p class="bars">Fill rate ${fmtKg(c.total)} kg = ${fmtKg(c.claimed)} kg matched by a Fill Rate Group (${pct(c.claimed)}) + ${fmtKg(c.pvsSide)} kg under a Proj vs SO Group's labels (${pct(c.pvsSide)}, reported as SO Qty instead) + ${fmtKg(c.leftKg)} kg in ${c.leftRows.toLocaleString("en-IN")} lines that no Group covers (${pct(c.leftKg)}).</p>
+          ${table}
+        </details>`;
+    });
+    host.innerHTML = parts.length ? `<h3 class="small" style="margin:14px 0 0">Coverage</h3>${parts.join("")}` : "";
   }
 
   /* ── the Excel output ───────────────────────────────────────────── */
@@ -333,6 +363,34 @@
     }
     wk.getColumn("kg").numFmt = "#,##0.000";
     wk.getRow(1).font = bold;
+
+    // Coverage: the fill-rate kg no Group claims, so the gap between the fill
+    // rate's own total and the Grand Total can be traced line by line.
+    if (res.coverage && res.newMonths.some(m => res.coverage[m])) {
+      const cv = wb.addWorksheet("Coverage", { views: [{ state: "frozen", ySplit: 1 }] });
+      cv.columns = [
+        { header: "Month", key: "month", width: 11 },
+        { header: "Item Group", key: "ig", width: 24 },
+        { header: "NEW MIS ITEM GROUP", key: "nm", width: 28 },
+        { header: "Parent Item", key: "pi", width: 40 },
+        { header: "Lines", key: "rows", width: 9 },
+        { header: "Kg", key: "kg", width: 14 },
+      ];
+      for (const m of res.newMonths) {
+        const c = res.coverage[m];
+        if (!c) continue;
+        cv.addRow({ month: C.monthLabel(m), ig: "— fill rate total —", rows: c.claimedRows + c.pvsSideRows + c.leftRows, kg: c.total }).font = bold;
+        cv.addRow({ month: C.monthLabel(m), ig: "— matched by a Fill Rate Group —", rows: c.claimedRows, kg: c.claimed }).font = bold;
+        cv.addRow({ month: C.monthLabel(m), ig: "— under a Proj vs SO Group's labels —", rows: c.pvsSideRows, kg: c.pvsSide }).font = bold;
+        cv.addRow({ month: C.monthLabel(m), ig: "— matches no Group —", rows: c.leftRows, kg: c.leftKg }).font = bold;
+        for (const b of c.buckets) {
+          cv.addRow({ month: C.monthLabel(m), ig: b.itemGroup, nm: b.newMis, pi: b.parentItem, rows: b.rows, kg: b.qty });
+        }
+      }
+      cv.getColumn("kg").numFmt = "#,##0.000";
+      cv.getColumn("rows").numFmt = "#,##0";
+      cv.getRow(1).font = bold;
+    }
 
     // Notes: what went in, and everything flagged on screen.
     const nt = wb.addWorksheet("Notes");

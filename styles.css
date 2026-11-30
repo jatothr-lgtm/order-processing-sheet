@@ -148,3 +148,12 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
   .card { padding: 12px; }
   .card-head .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Coverage — the fill-rate kg no Group claims, under the output table. */
+#coverage { margin-top: 14px; }
+#coverage .cov { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+#coverage .cov > summary { cursor: pointer; font-weight: 600; }
+#coverage .cov .bars { color: var(--ink-2); margin: 6px 0 0; }
+#coverage table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+#coverage th, #coverage td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+#coverage td.n, #coverage th.n { text-align: right; font-variant-numeric: tabular-nums; }

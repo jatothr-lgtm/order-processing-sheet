@@ -366,6 +366,7 @@
     const missingPvsMonths = pvs ? months.filter(m => !pvs.months.has(m)) : months.slice();
     const noRule = [];
     const rows = [];
+    const frRules = [];
 
     for (const g of groups) {
       const values = {}, exact = {}, matched = {};
@@ -384,6 +385,7 @@
         }
         if (!fr1.tests.length) noRule.push(g.group);
         else if (fr) {
+          frRules.push(fr1.tests);
           for (const row of fr.rows) {
             if (!(row.month in exact)) continue;
             if (fr1.tests.every(t => t(row))) { exact[row.month] += row.qty; matched[row.month]++; }
@@ -415,6 +417,89 @@
       if (pvs.undated) warn(`${pvs.undated} Proj vs SO rows (${fmt(pvs.undatedQty)} SO Qty) have no readable Month/Year and were left out.`);
     }
     if (fr && fr.undated) warn(`${fr.undated} fill-rate rows (${fmt(fr.undatedQty)} kg) have no readable Sales Order Date and were left out.`);
+
+    // ── coverage ──────────────────────────────────────────────────
+    // A fill-rate line that no Fill Rate Group matches is simply absent from
+    // the output: a mapping gone stale (a Parent Item renamed upstream) looks
+    // exactly like a month with no sales. Totalling what is left over is the
+    // only thing that tells the two apart, so the leftover kg and the labels
+    // they sit under are reported for every month computed.
+    const coverage = {};
+    if (fr) {
+      const shown = (col, v) => fr.labels[col].get(v) || v || "(blank)";
+      // Proj vs SO Groups bring SO Qty, so their fill-rate lines are matched by
+      // no fill-rate rule. They are not missing from the output though: the
+      // mapping values are the same labels the fill rate carries (Proj vs SO's
+      // Item Group column holds the fill rate's NEW MIS ITEM GROUP vocabulary),
+      // so a line under one of them is counted as that side's.
+      const mapValues = new Set();
+      for (const conds of pvsRules.values()) for (const c of conds) mapValues.add(c.value);
+      for (const m of months) {
+        const buckets = new Map();
+        let total = 0, claimed = 0, claimedRows = 0, pvsSide = 0, pvsSideRows = 0, leftKg = 0, leftRows = 0;
+        for (const row of fr.rows) {
+          if (row.month !== m) continue;
+          total += row.qty;
+          if (frRules.some(tests => tests.every(t => t(row)))) { claimed += row.qty; claimedRows++; continue; }
+          if (mapValues.has(row.itemGroup) || mapValues.has(row.newMis) || mapValues.has(row.parentItem)) {
+            pvsSide += row.qty; pvsSideRows++; continue;
+          }
+          leftKg += row.qty; leftRows++;
+          const key = `${row.itemGroup}|${row.newMis}|${row.parentItem}`;
+          const b = buckets.get(key) || {
+            itemGroup: shown("Item Group", row.itemGroup),
+            newMis: shown("NEW MIS ITEM GROUP", row.newMis),
+            parentItem: shown("Parent Item", row.parentItem),
+            rows: 0, qty: 0,
+          };
+          b.rows++; b.qty = toGram(b.qty + row.qty); buckets.set(key, b);
+        }
+        const list = [...buckets.values()].sort((a, b) => b.qty - a.qty);
+        coverage[m] = {
+          total: toGram(total), claimed: toGram(claimed), claimedRows,
+          pvsSide: toGram(pvsSide), pvsSideRows,
+          leftKg: toGram(leftKg), leftRows, buckets: list,
+        };
+        if (leftRows) {
+          const top = list.slice(0, 3).map(b => `${b.parentItem} ${fmt(b.qty)} kg`).join(", ");
+          warn(`${monthLabel(m)}: ${fmt(leftKg)} kg of fill rate (${fmt(leftRows)} lines, ${pct(leftKg, total)} of the file) matches no Group — largest: ${top}.`);
+        }
+      }
+    }
+
+    // A Group whose own name is a label in the fill rate and whose figure is
+    // far below that label's kg is normally a mapping pointing at the wrong
+    // column or an old value — Gifting read 1 kg from a stray item_parent
+    // while the fill rate carried 41,198 kg under Item Group "Gifting".
+    if (fr) {
+      const byLabel = {};
+      for (const { field } of FR_FILTERS) byLabel[field] = {};
+      for (const row of fr.rows) {
+        if (!months.includes(row.month)) continue;
+        for (const { field } of FR_FILTERS) {
+          const k = row[field];
+          if (!k) continue;
+          const t = byLabel[field][row.month] || (byLabel[field][row.month] = new Map());
+          t.set(k, (t.get(k) || 0) + row.qty);
+        }
+      }
+      for (const row of rows) {
+        if (row.history) continue;
+        const key = norm(row.group);
+        for (const m of months) {
+          let echo = 0;
+          for (const { field } of FR_FILTERS) {
+            const t = byLabel[field][m];
+            if (t && t.has(key)) echo = Math.max(echo, t.get(key));
+          }
+          // A blank (no Proj vs SO rows for the month) is already reported above.
+          const v = row.values[m];
+          if (echo >= 100 && v != null && v < echo * 0.5) {
+            warn(`${row.group}: ${monthLabel(m)} shows ${fmt(v)} kg while the fill rate has ${fmt(echo)} kg labelled "${row.group}" — check the rule or the mapping.`);
+          }
+        }
+      }
+    }
 
     // History from a previous output: its months are kept, a month computed
     // now replaces the old column, and Groups the master no longer has keep
@@ -463,10 +548,11 @@
       totalFrom[m] = "sum";
     }
 
-    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, notes };
+    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, coverage, notes };
   }
 
   const fmt = n => Math.round(n).toLocaleString("en-IN");
+  const pct = (n, of) => (of ? `${(n / of * 100).toFixed(1)}%` : "0%");
 
   /* ── master as a workbook ───────────────────────────────────────── */
 

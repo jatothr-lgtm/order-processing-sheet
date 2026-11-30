@@ -67,9 +67,10 @@ decisions:
 |---|---|---|
 | Berry Mix, Seed Mix | Proj vs SO | `Item Group` **or** `item_parent` = the Group (listed under both in `ops nm1`) |
 | Almonds, Dates, Munchies, Raisins, Pistachio, Walnut | Proj vs SO | `Item Group` = the Group |
-| Dry Fruit Combo, Gifting, Satva Mix, Trail mix, Mexican Peri Peri Snack Mix | Proj vs SO | `item_parent` = the Group |
+| Dry Fruit Combo, Satva Mix, Trail mix, Mexican Peri Peri Snack Mix | Proj vs SO | `item_parent` = the Group |
+| Gifting | Proj vs SO | `Item Group` = Gifting Range |
 | Seeds | Fill Rate | NEW MIS ITEM GROUP in Other Seeds, Chia Seeds |
-| Tropical Savoury Snack Mix | Fill Rate | Parent Item = Tropical Savoury Mix |
+| Tropical Savoury Snack Mix | Fill Rate | Parent Item in Tropical Savoury Snack Mix / Tropical Savoury Mix |
 | Apricot | Fill Rate | NEW MIS ITEM GROUP = Apricots |
 | Fig | Fill Rate | NEW MIS ITEM GROUP = Figs |
 | Cashewnut Retail | Fill Rate | Item Group = Cashewnut and Parent Item in Premium W320 / Popular W400 / Premium W240 |
@@ -78,7 +79,7 @@ decisions:
 | Desserts | Fill Rate | Item Group = Desserts |
 | Dried Fruits | Fill Rate | Item Group = Dried Fruits (overall, separate from Apricot and Fig) |
 | Nut Mix | Fill Rate | Parent Item in Protein Nut Mix - Airlines, Nut Mix - Airlines |
-| Premium Panchmeva | Fill Rate | Parent Item in Premium Panchmewa Superfood (+ Airlines) |
+| Premium Panchmeva | Fill Rate | Parent Item in Premium Panchmewa Superfood (+ Airlines, + IRCTC) |
 | Makhana Retail | Fill Rate | NEW MIS ITEM GROUP = Makhana Raw |
 | Makhana Roasted | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Makhana — **all** sizes |
 | Makhana Roasted 14 / 16 / 20 / 51 / 55 / 57 g | Fill Rate | Roasted & Flavoured Makhana and Item Name has that size |
@@ -86,13 +87,53 @@ decisions:
 
 Fill-rate lines are included whatever their Workflow State or SO Status.
 
-Two corrections to `ops` as written:
+Corrections to `ops` as written:
 
 - `Cashewnut` is an *Item Group* value in the fill rate. NEW MIS ITEM GROUP says `Cashew`.
 - `Roasted & Flavoured Cashew` is a *NEW MIS ITEM GROUP* value, not a Parent Item.
+- Proj vs SO's `Item Group` column uses the fill rate's **NEW MIS ITEM GROUP**
+  vocabulary (`Healthy Desserts`, `Other Seeds`, `Gifting Range`, `Trail Mixes`,
+  `Savoury Mixes`…), not the fill rate's own `Item Group` vocabulary. Gifting is
+  therefore `Item Group = Gifting Range`; the `item_parent` column holds a stray
+  one-row `Gifting` worth 1 kg, which is what the mapping used to match.
+- The fill rate's Parent Item is `Tropical Savoury Snack Mix`, while Proj vs SO
+  calls the same thing `Tropical Savoury Mix`; both are listed.
+- `Premium Panchmewa Superfood - IRCTC` is a Parent Item of its own and belongs
+  to Premium Panchmeva.
 
 The "Roasted & Flavoured Makhana" written against Walnut, Mexican Peri Peri
 Snack Mix and Seed Mix in `ops` is ignored: those Groups come from Proj vs SO.
+
+### Coverage — why the Grand Total is not the fill rate's total
+
+The Grand Total is a sum of the Group rows, not the fill rate's own total, and
+three things separate them:
+
+- **Proj vs SO Groups report SO Qty**, not fill-rate kg, so their lines leave the
+  fill-rate total and come back as a slightly different figure.
+- **Size rows are counted twice** on purpose (Makhana Roasted 20 g is also inside
+  Makhana Roasted), which pushes the total up.
+- **Lines no Group covers drop out.** A Parent Item renamed upstream, or a range
+  nobody has a row for, simply vanishes — and looks exactly like a month with no
+  sales.
+
+The last one is the dangerous one, so it is reported rather than left implicit.
+Under the output table, **Coverage** splits the month's fill rate into the kg
+matched by a Fill Rate Group, the kg sitting under a Proj vs SO Group's mapping
+labels, and the kg no Group covers, with the Item Group / NEW MIS ITEM GROUP /
+Parent Item of every leftover line. The same table is written to the output
+workbook as a **Coverage** sheet, and the leftover raises a check on screen.
+
+A Group whose figure is far below the kg the fill rate carries under that
+Group's own name also raises a check: that is what a mapping pointing at the
+wrong column looks like.
+
+As of Oct 2026 about 10,000 kg a month is left over, almost all of it the
+Savoury Mixes range (Smokey BBQ Party Mix, Fruit and Nut Mix, Sweet and Salty
+Mix, Falhari Mix, the Protein Snack Mixes) plus the roasted seed snacks
+(Roasted & Salted Pumpkin Seeds, Salted and Roasted Edamame). They have no row
+in the Orders Placed sheet at all; add Groups for them when the sheet should
+carry them.
 
 ## The master is editable
 
@@ -116,6 +157,7 @@ Mistakes are flagged rather than turned into a silent 0:
 |---|---|
 | **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, Grand Total Kgs (`SUM`) and Tons (`ROUND`) |
 | **Workings** | Each Group's rule, the number of source rows it matched and the unrounded kg |
+| **Coverage** | The month's fill rate split into matched, Proj vs SO side and uncovered, with every uncovered label |
 | **Notes** | The files and sheets used, and every check raised on screen |
 | **Master - Groups**, **Master - Proj vs SO** | The master used for this output |
 

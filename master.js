@@ -18,6 +18,9 @@
  *  - "Roasted & Flavoured Cashew" is a NEW MIS ITEM GROUP value, so the 50 g
  *    row filters on that column rather than Parent Item.
  *  - Groups with no rule output 0, as the history does.
+ *  - Proj vs SO's `Item Group` column uses the fill rate's NEW MIS ITEM GROUP
+ *    vocabulary (Healthy Desserts, Other Seeds, Gifting Range, Trail Mixes …),
+ *    not the fill rate's own Item Group vocabulary. Map against that.
  *
  * Edits made on the page are kept in that browser and can be exported as an
  * .xlsx. Change this file to change the default for everyone.
@@ -40,7 +43,7 @@
 
   const groups = [
     g("Seeds", FR, { newMis: "Other Seeds, Chia Seeds" }),
-    g("Tropical Savoury Snack Mix", FR, { parentItem: "Tropical Savoury Mix" }),
+    g("Tropical Savoury Snack Mix", FR, { parentItem: "Tropical Savoury Snack Mix, Tropical Savoury Mix" }),
     g("Berry Mix", PVS),
     g("Almonds", PVS),
     g("Apricot", FR, { newMis: "Apricots" }),
@@ -58,7 +61,7 @@
     g("Makhana Roasted 16 g", FR, { newMis: RFM, itemName: "16 g" }),
     g("Makhana Roasted 51 g", FR, { newMis: RFM, itemName: "51 g" }),
     g("Munchies", PVS),
-    g("Premium Panchmeva", FR, { parentItem: "Premium Panchmewa Superfood, Premium Panchmewa Superfood - Airlines" }),
+    g("Premium Panchmeva", FR, { parentItem: "Premium Panchmewa Superfood, Premium Panchmewa Superfood - Airlines, Premium Panchmewa Superfood - IRCTC" }),
     g("Premium Nuts", FR),
     g("Raisins", PVS),
     g("Satva Mix", PVS),
@@ -88,9 +91,12 @@
     m("Item Group", "Pistachio"),
     m("Item Group", "Walnut"),
     m("Item Group", "Seed Mix"),
+    // Gifting is "Gifting Range" in the Proj vs SO Item Group column, the same
+    // label the fill rate carries in NEW MIS ITEM GROUP. The item_parent column
+    // has a stray one-row "Gifting" (1 kg), which is what this used to match.
+    m("Item Group", "Gifting Range", "Gifting"),
     m("item_parent", "Berry Mix"),
     m("item_parent", "Dry Fruit Combo"),
-    m("item_parent", "Gifting"),
     m("item_parent", "Satva Mix"),
     m("item_parent", "Trail mix"),
     m("item_parent", "Mexican Peri Peri Snack Mix"),
