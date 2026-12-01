@@ -223,7 +223,9 @@
     const cols = [...hist.map(m => ({ m, cls: "hist" })), ...res.newMonths.map(m => ({ m, cls: "new" }))];
     const srcBadge = s => `<span class="src ${s === C.PVS ? "pvs" : s === C.FR ? "fr" : "prev"}">${esc(s)}</span>`;
 
-    const head = `<thead><tr><th>Group</th><th>Source</th><th>Rule</th>${cols.map(c => `<th class="n ${c.cls}">${C.monthLabel(c.m)}${c.cls === "hist" ? "<br><small>previous</small>" : ""}</th>`).join("")}</tr></thead>`;
+    const scols = srcCols(res);
+    const many = res.newMonths.length > 1;
+    const head = `<thead><tr><th>Group</th><th>Source</th><th>Rule</th>${cols.map(c => `<th class="n ${c.cls}">${C.monthLabel(c.m)}${c.cls === "hist" ? "<br><small>previous</small>" : ""}</th>`).join("")}${scols.map((c, i) => `<th class="n src-col${i === 0 ? " sep" : ""}">${c.label}${many ? `<br><small>${C.monthLabel(c.m)}</small>` : ""}</th>`).join("")}</tr></thead>`;
     const body = res.rows.map(r => `<tr>
         <td class="grp">${esc(r.group)}</td>
         <td>${srcBadge(r.source)}</td>
@@ -237,15 +239,42 @@
           const flip = c.cls === "new" && used && used !== r.source ? ' class="n new flip"' : ` class="n ${c.cls}"`;
           return `<td${flip}${tip}>${v == null ? '<span class="blank">—</span>' : fmtKg(v)}</td>`;
         }).join("")}
+        ${scols.map((c, i) => {
+          const v = srcVal(r, c);
+          return `<td class="n src-col${i === 0 ? " sep" : ""}${c.kind === "max" ? " max" : ""}">${v == null ? '<span class="blank">—</span>' : fmtKg(v)}</td>`;
+        }).join("")}
       </tr>`).join("");
-    const foot = `<tr class="total"><td colspan="3">Grand Total Kgs</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalKg[c.m])}</td>`).join("")}</tr>
-      <tr class="total"><td colspan="3">Grand Total Tons</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalTons[c.m])}</td>`).join("")}</tr>`;
+    const sTot = scols.map((c, i) => ({ c, i, kg: srcTotal(res, c) }));
+    const foot = `<tr class="total"><td colspan="3">Grand Total Kgs</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalKg[c.m])}</td>`).join("")}${sTot.map(t => `<td class="n src-col${t.i === 0 ? " sep" : ""}${t.c.kind === "max" ? " max" : ""}">${fmtKg(t.kg)}</td>`).join("")}</tr>
+      <tr class="total"><td colspan="3">Grand Total Tons</td>${cols.map(c => `<td class="n ${c.cls}">${fmtKg(res.totalTons[c.m])}</td>`).join("")}${sTot.map(t => `<td class="n src-col${t.i === 0 ? " sep" : ""}${t.c.kind === "max" ? " max" : ""}">${fmtKg(Math.round(t.kg / 1000))}</td>`).join("")}</tr>`;
     $("outTable").innerHTML = `${head}<tbody>${body}${foot}</tbody>`;
     renderCoverage(res);
     wrap.hidden = false;
     empty.hidden = true;
     btn.disabled = false;
   }
+
+  // The three columns beside the month: what each input file says for the Group
+  // and the larger of the two. The month column holds the figure the sheet
+  // reports, which is one side of them; these make the other side visible.
+  const srcCols = res => res.newMonths.flatMap(m => [
+    { m, kind: "pvs", label: "Proj vs SO kg" },
+    { m, kind: "fr", label: "Fill rate kg" },
+    { m, kind: "max", label: "Maximum" },
+  ]);
+
+  function srcVal(r, c) {
+    const p = r.pvsVal ? r.pvsVal[c.m] : null;
+    const f = r.frVal ? r.frVal[c.m] : null;
+    if (c.kind === "pvs") return p;
+    if (c.kind === "fr") return f;
+    return p == null && f == null ? null : Math.max(p || 0, f || 0);
+  }
+
+  const srcTotal = (res, c) => res.rows.reduce((t, r) => {
+    const v = srcVal(r, c);
+    return v == null ? t : t + v;
+  }, 0);
 
   // Both sides of a figure, for the cell's tooltip: "Proj vs SO 41,936 kg ·
   // fill rate 41,198 kg" makes the two sources comparable without a second table.
@@ -338,6 +367,25 @@
     });
     ws.getCell(2, 1).border = { bottom: line };
 
+    // Beside the months, what each input file says for the Group and the larger
+    // of the two. The month column is one of the two; these show the other.
+    const scols = srcCols(res);
+    const srcBase = res.months.length + 2;
+    const srcColAt = i => srcBase + i;
+    scols.forEach((c, i) => {
+      const col = srcColAt(i);
+      ws.getColumn(col).width = 15;
+      if (i % 3 === 0) {
+        ws.getCell(1, col).value = `${C.monthLabel(c.m)} — both sources`;
+        ws.getCell(1, col).font = bold;
+      }
+      const h = ws.getCell(2, col);
+      h.value = c.label;
+      h.font = bold;
+      h.alignment = { horizontal: "right", wrapText: true };
+      h.border = { bottom: line, ...(i % 3 === 0 ? { left: line } : {}) };
+    });
+
     const first = 3, last = 2 + res.rows.length;
     res.rows.forEach((r, j) => {
       const R = first + j;
@@ -350,6 +398,22 @@
         c.value = v;
         c.numFmt = "#,##0";
         c.font = font;
+      });
+      scols.forEach((sc, i) => {
+        const col = srcColAt(i);
+        const c = ws.getCell(R, col);
+        c.font = font;
+        c.numFmt = "#,##0";
+        if (i % 3 === 0) c.border = { left: line };
+        const v = srcVal(r, sc);
+        if (v == null) return;
+        // Maximum stays a formula so it follows the two cells beside it.
+        if (sc.kind === "max") {
+          const a = colLetter(col - 2), b = colLetter(col - 1);
+          c.value = { formula: `MAX(${a}${R},${b}${R})`, result: v };
+        } else {
+          c.value = v;
+        }
       });
     });
 
@@ -372,9 +436,18 @@
       kg.numFmt = "#,##0";
       tons.numFmt = "#,##0";
     });
+    scols.forEach((sc, i) => {
+      const col = srcColAt(i);
+      const L = colLetter(col);
+      const kg = ws.getCell(kgRow, col), tons = ws.getCell(tonRow, col);
+      kg.value = { formula: `SUM(${L}${first}:${L}${last})`, result: srcTotal(res, sc) };
+      tons.value = { formula: `ROUND(${L}${kgRow}/1000,0)`, result: Math.round(srcTotal(res, sc) / 1000) };
+      kg.numFmt = "#,##0";
+      tons.numFmt = "#,##0";
+    });
     ws.getRow(kgRow).font = bold;
     ws.getRow(tonRow).font = bold;
-    for (let c = 1; c <= res.months.length + 1; c++) ws.getCell(kgRow, c).border = { top: line };
+    for (let c = 1; c <= res.months.length + 1 + scols.length; c++) ws.getCell(kgRow, c).border = { top: line };
 
     // Workings: how each figure computed now was reached.
     const wk = wb.addWorksheet("Workings", { views: [{ state: "frozen", ySplit: 1 }] });

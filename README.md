@@ -33,6 +33,16 @@ a month; those are left out and reported with their kg.
 
 The month is the fill rate's month. Proj vs SO is read for that same month.
 
+Beside the month, the Orders Placed sheet carries three more columns for the
+month computed now — **`Proj vs SO kg`**, **`Fill rate kg`** and **`Maximum`** —
+so each Group shows what both files say about it and the larger of the two next
+to the figure the sheet reports. A dash means that file has no rule for the
+Group: Gifting has no fill-rate rule, the pack-size rows have no Proj vs SO
+mapping. `Maximum` is a live `MAX()` of the two cells, and all three total by
+`SUM` under the Group rows. For October the Grand Total is 9,88,816 kg against a
+Maximum of 9,89,346 — the 530 kg gap is Dried Fruits, where the fill rate counts
+a few apricot and fig lines that Proj vs SO files elsewhere.
+
 Both sides are worked out for every Group and **`Source` is a preference, not an
 either/or**. A Group set to *Proj vs SO* takes `SO Qty` and drops to its
 fill-rate rule only for a month Proj vs SO cannot answer — no mapping row, no
@@ -221,7 +231,7 @@ Mistakes are flagged rather than turned into a silent 0:
 
 | Sheet | What it holds |
 |---|---|
-| **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, Grand Total Kgs (`SUM`) and Tons (`ROUND`) |
+| **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, then `Proj vs SO kg`, `Fill rate kg` and `Maximum` for the month computed now, with Grand Total Kgs (`SUM`) and Tons (`ROUND`) under every column |
 | **Workings** | Each Group's rule, which side answered it, both sides' kg and the unrounded kg used |
 | **Pivot - Proj vs SO** | That file as it is: `Item Group` → `item_parent` with SO Qty, row counts and the Group each label is mapped to |
 | **Pivot - Fill Rate** | The same for the fill rate: `Item Group` → `NEW MIS ITEM GROUP` → `Parent Item` with Stock Qty in KGS |

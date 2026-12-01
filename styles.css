@@ -163,3 +163,8 @@ td.flip { box-shadow: inset 2px 0 0 var(--amber); }
 
 #coverage td.max, #coverage th.max { font-weight: 600; }
 #coverage tr.total td { border-top: 1px solid var(--ink-3); border-bottom: 0; font-weight: 600; }
+
+/* The two sources beside the month, and the larger of them. */
+.grid th.src-col, .grid td.src-col { background: var(--line-2); }
+.grid th.sep, .grid td.sep { border-left: 1px solid var(--ink-3); }
+.grid td.src-col.max { font-weight: 600; }
