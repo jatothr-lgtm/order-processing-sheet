@@ -45,12 +45,25 @@ Since SO kgs are what this sheet reports, every Group that Proj vs SO can answer
 is set to *Proj vs SO*. Only the **pack-size rows** stay on the fill rate, because
 Proj vs SO carries no pack size at all.
 
+Grouping is deliberately generous: a Group takes every label that belongs to it
+rather than the narrowest one. Seeds is the clearest case — Other Seeds, Chia
+Seeds *and* Seed Mix, plus the roasted seed snacks, which Proj vs SO files under
+Savoury Mixes while the fill rate files them under its own Item Group `Seeds`
+along with the rest of the range. Seed Mix keeps its own row too, so it is both
+inside Seeds and under it. Almonds takes Roasted Almonds the same way, and
+Dried Fruits takes the Masala Cranberry packs.
+
 Whatever no Group claims goes into **`Others (not in any Group)`**, a row the
 page adds after the Groups and counts in the Grand Total. It is computed, never
 listed in the master, so a label nobody has written a rule for yet still lands
-in the sheet instead of disappearing. With the October files the Group rows plus
-that one come to exactly the Proj vs SO file's own total — 9,20,850 kg — and the
-Grand Total is that plus the pack-size rows, which are counted twice on purpose.
+in the sheet instead of disappearing. With the October files:
+
+| | kg |
+|---|---|
+| Group rows + `Others` | 9,20,850 — the Proj vs SO file's own total, to the gram |
+| + Seed Mix inside Seeds | 29,279 |
+| + the pack-size rows inside their parents | 38,687 |
+| **Grand Total** | **9,88,816** |
 
 **The Proj vs SO side** sums `SO Qty` over the Proj vs SO rows for that month whose
 `Item Group` or `item_parent` matches the Group's mapping rows. A row that
@@ -89,7 +102,7 @@ decisions:
 | Almonds | Proj vs SO | `Item Group` in Almonds, Roasted Almonds — else NEW MIS ITEM GROUP in the same two |
 | Dry Fruit Combo, Satva Mix, Trail mix, Mexican Peri Peri Snack Mix | Proj vs SO | `item_parent` = the Group |
 | Gifting | Proj vs SO | `Item Group` = Gifting Range |
-| Seeds | Proj vs SO | `Item Group` in Other Seeds, Chia Seeds — else NEW MIS ITEM GROUP in the same two |
+| Seeds | Proj vs SO | `Item Group` in Other Seeds, Chia Seeds, Seed Mix **or** `item_parent` in Roasted & Salted Pumpkin Seeds, Salted Edamame, Roasted Edamame Garlic & Soy — else NEW MIS ITEM GROUP in the first three |
 | Desserts | Proj vs SO | `Item Group` in Healthy Desserts, Date Melts — else Item Group = Desserts |
 | Apricot | Proj vs SO | `Item Group` = Apricots — else NEW MIS ITEM GROUP = Apricots |
 | Fig | Proj vs SO | `Item Group` = Figs — else NEW MIS ITEM GROUP = Figs |
@@ -132,8 +145,9 @@ three things separate them:
 
 - **Proj vs SO Groups report SO Qty**, not fill-rate kg, so their lines leave the
   fill-rate total and come back as a slightly different figure.
-- **Size rows are counted twice** on purpose (Makhana Roasted 20 g is also inside
-  Makhana Roasted), which pushes the total up.
+- **Some rows are counted twice** on purpose: a size row sits inside its parent
+  (Makhana Roasted 20 g is also in Makhana Roasted), and Seed Mix is inside
+  Seeds as well as having its own row. That pushes the total up.
 - **Lines no Group covers drop out.** A Parent Item renamed upstream, or a range
   nobody has a row for, simply vanishes — and looks exactly like a month with no
   sales.
@@ -157,7 +171,12 @@ the other way round, shows itself. The row's own figure comes from one side
 there to be compared against it.
 
 The same table goes to the output workbook as the **Coverage** sheet, with the
-row counts from each file and the fill rate's three-way split underneath.
+row counts from each file and the fill rate's three-way split underneath. Beside
+it, **Pivot - Proj vs SO** and **Pivot - Fill Rate** hold each input file as it
+is — every Item Group with its parents underneath, its own kg and row count, and
+the Group that label is mapped to — so a Group can be read against its source
+without opening the raw report. Each pivot's Grand Total is that file's own
+total: 9,20,850 kg of SO Qty and 9,00,977 kg of Stock Qty in KGS for October.
 
 A Group whose figure is far below the kg the fill rate carries under that
 Group's own name also raises a check: that is what a mapping pointing at the
@@ -174,12 +193,12 @@ and Salted Almonds, ~5,900 kg a month that the Almonds row excluded because
 Proj vs SO files them under their own Item Group. They are folded into Almonds,
 whose two sides now agree to within 115 kg (40,377 against 40,262 for Oct 2026).
 
-As of Oct 2026 `Others (not in any Group)` holds ~10,600 kg: the **Savoury Mixes**
-range — Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty
-Mix, Falhari Mix, the two Protein Snack Mixes — and the roasted seed snacks,
-Roasted & Salted Pumpkin Seeds and the Edamames. Give any of them a Group of its
-own and it moves out of that row into its own; until then it is still in the
-total.
+As of Oct 2026 `Others (not in any Group)` holds ~6,500 kg, all of it the snack
+mixes: Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty
+Mix, Falhari Mix and the two Protein Snack Mixes. No existing row owns them —
+Proj vs SO files them under Savoury Mixes and the fill rate under Dry Fruit Mix,
+alongside items that belong to four different Groups. Give them a Group of their
+own and they move out of that row; until then they are still in the total.
 
 ## The master is editable
 
@@ -203,6 +222,8 @@ Mistakes are flagged rather than turned into a silent 0:
 |---|---|
 | **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, Grand Total Kgs (`SUM`) and Tons (`ROUND`) |
 | **Workings** | Each Group's rule, which side answered it, both sides' kg and the unrounded kg used |
+| **Pivot - Proj vs SO** | That file as it is: `Item Group` → `item_parent` with SO Qty, row counts and the Group each label is mapped to |
+| **Pivot - Fill Rate** | The same for the fill rate: `Item Group` → `NEW MIS ITEM GROUP` → `Parent Item` with Stock Qty in KGS |
 | **Coverage** | `Others (not in any Group)` item by item — each file's kg, the larger of the two, each file's row count — and the fill rate's three-way split |
 | **Notes** | The files and sheets used, and every check raised on screen |
 | **Master - Groups**, **Master - Proj vs SO** | The master used for this output |

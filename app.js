@@ -439,6 +439,46 @@
       cv.getRow(1).font = bold;
     }
 
+    // A pivot of each input file on its own tab: the same numbers the Groups
+    // were built from, as the file itself has them, so a Group can be read
+    // against its source without opening the raw report.
+    if (res.pivots) {
+      const pivotSheet = (name, pv, levels, qtyHeader) => {
+        const ps = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
+        ps.columns = [
+          { header: "Month", key: "month", width: 11 },
+          ...levels.map((h, i) => ({ header: h, key: `l${i}`, width: i === levels.length - 1 ? 42 : 26 })),
+          { header: qtyHeader, key: "qty", width: 16 },
+          { header: "Rows", key: "rows", width: 9 },
+          { header: "Group (via mapping)", key: "group", width: 26 },
+        ];
+        for (const m of res.newMonths) {
+          const p = pv[m];
+          if (!p) continue;
+          for (const e of p.list) {
+            const r = ps.addRow({
+              month: C.monthLabel(m), [`l${e.depth}`]: e.label, qty: e.qty, rows: e.rows,
+              group: res.pivots.claimedBy.get(e.key) || "",
+            });
+            if (e.depth === 0) r.font = bold;
+          }
+          const t = ps.addRow({ month: C.monthLabel(m), l0: "Grand Total", qty: p.total.qty, rows: p.total.rows });
+          t.font = bold;
+          t.getCell(1).border = { top: line };
+          ps.addRow({});
+        }
+        ps.getColumn("qty").numFmt = "#,##0.000";
+        ps.getColumn("rows").numFmt = "#,##0";
+        ps.getRow(1).font = bold;
+      };
+      if (res.pivots.pvs && Object.keys(res.pivots.pvs).length) {
+        pivotSheet("Pivot - Proj vs SO", res.pivots.pvs, ["Item Group", "item_parent"], "SO Qty");
+      }
+      if (res.pivots.fr && Object.keys(res.pivots.fr).length) {
+        pivotSheet("Pivot - Fill Rate", res.pivots.fr, ["Item Group", "NEW MIS ITEM GROUP", "Parent Item"], "Stock Qty in KGS");
+      }
+    }
+
     // Notes: what went in, and everything flagged on screen.
     const nt = wb.addWorksheet("Notes");
     nt.columns = [{ width: 22 }, { width: 120 }];

@@ -271,6 +271,37 @@
     return { sheetNames: wb.SheetNames, pvs: detect("pvs", sheets), fr: detect("fr", sheets), prev: detect("prev", sheets), master };
   }
 
+  /* ── pivots ─────────────────────────────────────────────────────── */
+
+  // A pivot of one input file for one month: each level's label with its own
+  // total, flattened depth-first so a sheet can print it with indents. Levels
+  // are given as [{ field, labelMap }], outermost first, and every level is
+  // sorted by its own total so the big numbers are at the top.
+  function buildPivot(rows, month, levels) {
+    const node = () => ({ qty: 0, rows: 0, kids: new Map() });
+    const root = node();
+    for (const r of rows) {
+      if (r.month !== month) continue;
+      let at = root;
+      at.qty += r.qty; at.rows++;
+      for (const lv of levels) {
+        const k = r[lv.field] || "";
+        if (!at.kids.has(k)) at.kids.set(k, node());
+        at = at.kids.get(k);
+        at.qty += r.qty; at.rows++;
+      }
+    }
+    const list = [];
+    const walk = (parent, depth) => {
+      for (const [k, kid] of [...parent.kids.entries()].sort((a, b) => b[1].qty - a[1].qty)) {
+        list.push({ depth, key: k, label: levels[depth].labelMap.get(k) || k || "(blank)", qty: toGram(kid.qty), rows: kid.rows });
+        walk(kid, depth + 1);
+      }
+    };
+    walk(root, 0);
+    return { list, total: { qty: toGram(root.qty), rows: root.rows } };
+  }
+
   /* ── master ─────────────────────────────────────────────────────── */
 
   function normSource(v) {
@@ -678,7 +709,33 @@
       totalFrom[m] = "sum";
     }
 
-    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, coverage, resid, notes };
+    // A pivot of each input file as it is, beside the output: the figures the
+    // Groups were built from, with the Group each label is mapped to so the two
+    // can be read against each other. A blank there is a label no mapping
+    // claims — it is either answered by a fill-rate rule or sitting in the
+    // residual row.
+    const claimedBy = new Map();
+    for (const [group, conds] of pvsRules.entries()) {
+      for (const c of conds) if (!claimedBy.has(c.value)) claimedBy.set(c.value, group);
+    }
+    const pivots = { pvs: {}, fr: {}, claimedBy };
+    for (const m of months) {
+      if (pvs) {
+        pivots.pvs[m] = buildPivot(pvs.rows, m, [
+          { field: "itemGroup", labelMap: pvs.labels["Item Group"] },
+          { field: "itemParent", labelMap: pvs.labels.item_parent },
+        ]);
+      }
+      if (fr) {
+        pivots.fr[m] = buildPivot(fr.rows, m, [
+          { field: "itemGroup", labelMap: fr.labels["Item Group"] },
+          { field: "newMis", labelMap: fr.labels["NEW MIS ITEM GROUP"] },
+          { field: "parentItem", labelMap: fr.labels["Parent Item"] },
+        ]);
+      }
+    }
+
+    return { months: allMonths, newMonths: months, rows, totalKg, totalTons, totalFrom, coverage, resid, pivots, notes };
   }
 
   const fmt = n => Math.round(n).toLocaleString("en-IN");
@@ -753,7 +810,7 @@
   return {
     PVS, FR, RESIDUAL, PVS_COLS, FR_COLS, GROUP_HEADERS, MAP_HEADERS,
     norm, clean, parseYM, pvsMonth, monthKey, keyParts, monthLabel, nameTest,
-    detect, readWorkbook, readProjVsSo, readFillRate, readPrevious, compute,
+    detect, readWorkbook, readProjVsSo, readFillRate, readPrevious, compute, buildPivot,
     masterToSheets, readMaster, normaliseMaster,
   };
 });

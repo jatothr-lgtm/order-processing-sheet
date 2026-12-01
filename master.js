@@ -49,7 +49,7 @@
   });
 
   const groups = [
-    g("Seeds", PVS, { newMis: "Other Seeds, Chia Seeds" }),
+    g("Seeds", PVS, { newMis: "Other Seeds, Chia Seeds, Seed Mix" }),
     g("Tropical Savoury Snack Mix", PVS, { parentItem: "Tropical Savoury Snack Mix, Tropical Savoury Mix" }),
     g("Berry Mix", PVS),
     g("Almonds", PVS, { newMis: "Almonds, Roasted Almonds" }),
@@ -108,8 +108,14 @@
     m("Item Group", "Roasted & Flavoured Cashew", "Cashewnut Roasted"),
     m("Item Group", "Makhana Raw", "Makhana Retail"),
     m("Item Group", "Roasted & Flavoured Makhana", "Makhana Roasted"),
+    // Seeds is the whole seed range: Other Seeds, Chia Seeds and Seed Mix, plus
+    // the roasted seed snacks, which Proj vs SO files under Savoury Mixes but
+    // the fill rate files under Item Group "Seeds" along with the rest. Seed Mix
+    // keeps its own row as well, so it is inside Seeds and under it, the way the
+    // pack-size rows sit inside their parent.
     m("Item Group", "Other Seeds", "Seeds"),
     m("Item Group", "Chia Seeds", "Seeds"),
+    m("Item Group", "Seed Mix", "Seeds"),
     // Item Group "Healthy Desserts" plus "Date Melts" is exactly the fill rate's
     // Item Group "Desserts": the fill rate files both under NEW MIS ITEM GROUP.
     m("Item Group", "Healthy Desserts", "Desserts"),
@@ -129,6 +135,9 @@
     m("item_parent", "Mexican Peri Peri Snack Mix"),
     m("item_parent", "Seed Mix"),
     m("item_parent", "Tropical Savoury Mix", "Tropical Savoury Snack Mix"),
+    m("item_parent", "Roasted & Salted Pumpkin Seeds", "Seeds"),
+    m("item_parent", "Salted Edamame", "Seeds"),
+    m("item_parent", "Roasted Edamame Garlic & Soy", "Seeds"),
     m("item_parent", "Masala Cranberry", "Dried Fruits"),
     m("item_parent", "Masala Cranberry - Airlines", "Dried Fruits"),
     m("item_parent", "Protein Nut Mix - Airlines", "Nut Mix"),
