@@ -320,10 +320,33 @@
             </tbody>
           </table>`
         : "";
+
+      // One level further down: the items themselves, keyed on Item Code, which
+      // both files carry. Folded away, since the labels above are the summary.
+      const items = (mg.items || []);
+      const itemBody = items.map(e => `<tr>
+          <td class="mono">${esc(e.itemCode)}</td><td>${esc(e.itemName)}</td><td>${esc(e.parentItem)}</td>
+          <td class="n">${e.pvs ? fmtKg(e.pvs) : '<span class="blank">—</span>'}</td>
+          <td class="n">${e.fr ? fmtKg(e.fr) : '<span class="blank">—</span>'}</td>
+          <td class="n max">${fmtKg(e.max)}</td>
+        </tr>`).join("");
+      const itemTable = items.length
+        ? `<details class="items">
+            <summary>${items.length} item${items.length === 1 ? "" : "s"} inside, by Item Code</summary>
+            <table>
+              <thead><tr><th>Item Code</th><th>Item Name</th><th>Parent Item</th><th class="n">Proj vs SO kg</th><th class="n">Fill rate kg</th><th class="n">Maximum</th></tr></thead>
+              <tbody>${itemBody}
+                <tr class="total"><td colspan="3">Total</td>
+                  <td class="n">${fmtKg(mg.itemTotal.pvs)}</td><td class="n">${fmtKg(mg.itemTotal.fr)}</td><td class="n max">${fmtKg(mg.itemTotal.max)}</td></tr>
+              </tbody>
+            </table>
+          </details>`
+        : "";
       return `<details class="cov"${mg.total.max ? " open" : ""}>
           <summary>${esc(head)}</summary>
           <p class="bars">The row takes ${esc(usedSide)}. Of the fill rate's own ${fmtKg(c.total)} kg, ${fmtKg(c.claimed)} kg is matched by a fill-rate rule (${pct(c.claimed)}), ${fmtKg(c.pvsSide)} kg sits under a Group's Proj vs SO labels (${pct(c.pvsSide)}) and ${fmtKg(c.leftKg)} kg is covered by no Group (${pct(c.leftKg)}).</p>
           ${table}
+          ${itemTable}
         </details>`;
     });
     host.innerHTML = parts.length
@@ -482,8 +505,9 @@
       const cv = wb.addWorksheet("Coverage", { views: [{ state: "frozen", ySplit: 1 }] });
       cv.columns = [
         { header: "Month", key: "month", width: 11 },
-        { header: "Item Group", key: "ig", width: 24 },
-        { header: "Parent Item", key: "pi", width: 40 },
+        { header: "Item Group / Item Code", key: "ig", width: 28 },
+        { header: "Parent Item / Item Name", key: "pi", width: 46 },
+        { header: "Parent Item", key: "parent", width: 32 },
         { header: "Proj vs SO kg", key: "pvs", width: 15 },
         { header: "Fill rate kg", key: "fr", width: 15 },
         { header: "Maximum", key: "max", width: 15 },
@@ -499,6 +523,14 @@
             cv.addRow({ month, ig: e.label, pi: e.parentItem, pvs: e.pvs || null, fr: e.fr || null, max: e.max, pvsRows: e.pvsRows || null, frRows: e.frRows || null });
           }
           cv.addRow({ month, ig: `— ${C.RESIDUAL} —`, pvs: mg.total.pvs, fr: mg.total.fr, max: mg.total.max, pvsRows: mg.total.pvsRows, frRows: mg.total.frRows }).font = bold;
+          if (mg.items && mg.items.length) {
+            cv.addRow({});
+            cv.addRow({ month, ig: `— ${C.RESIDUAL}, by item —` }).font = bold;
+            for (const e of mg.items) {
+              cv.addRow({ month, ig: e.itemCode, pi: e.itemName, parent: e.parentItem, pvs: e.pvs || null, fr: e.fr || null, max: e.max, pvsRows: e.pvsRows || null, frRows: e.frRows || null });
+            }
+            cv.addRow({ month, ig: "— total —", pvs: mg.itemTotal.pvs, fr: mg.itemTotal.fr, max: mg.itemTotal.max, pvsRows: mg.itemTotal.pvsRows, frRows: mg.itemTotal.frRows }).font = bold;
+          }
         }
         cv.addRow({});
         cv.addRow({ month, ig: "— fill rate total —", fr: c.total }).font = bold;

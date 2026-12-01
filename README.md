@@ -173,8 +173,15 @@ item by item, with a column for each file and a third for the larger of the two:
 | Item Group | Parent Item | Proj vs SO kg | Fill rate kg | Maximum |
 |---|---|---|---|---|
 
-Parent Item is the key, because Proj vs SO's `item_parent` and the fill rate's
-`Parent Item` are the same labels; the Item Group beside it is Proj vs SO's,
+Inside that, **`n items inside, by Item Code`** folds out the items themselves —
+Item Code, the full item name with its pack size, its Parent Item, and the same
+three number columns. Item Code is the key there: both files carry it and it is
+identical in the two (`Dry Fruit Mix_15-30191`), so an item lines up across them
+whatever its name says. It is read when the file has it, so an export without an
+Item Code column still works, just without that level.
+
+At the label level, Parent Item is the key, because Proj vs SO's `item_parent`
+and the fill rate's `Parent Item` are the same labels; the Item Group beside it is Proj vs SO's,
 which is the fill rate's NEW MIS ITEM GROUP vocabulary, so one column serves
 both files. An item only one file has still gets a line, with a dash against the
 other — which is how a line that exists in orders but not in the fill rate, or
@@ -182,8 +189,8 @@ the other way round, shows itself. The row's own figure comes from one side
 (Proj vs SO unless the month is only in the fill rate); the Maximum column is
 there to be compared against it.
 
-The same table goes to the output workbook as the **Coverage** sheet, with the
-row counts from each file and the fill rate's three-way split underneath. Beside
+Both tables go to the output workbook as the **Coverage** sheet, with the row
+counts from each file and the fill rate's three-way split underneath. Beside
 it, **Pivot - Proj vs SO** and **Pivot - Fill Rate** hold each input file as it
 is — every Item Group with its parents underneath, its own kg and row count, and
 the Group that label is mapped to — so a Group can be read against its source
@@ -235,7 +242,7 @@ Mistakes are flagged rather than turned into a silent 0:
 | **Workings** | Each Group's rule, which side answered it, both sides' kg and the unrounded kg used |
 | **Pivot - Proj vs SO** | That file as it is: `Item Group` → `item_parent` with SO Qty, row counts and the Group each label is mapped to |
 | **Pivot - Fill Rate** | The same for the fill rate: `Item Group` → `NEW MIS ITEM GROUP` → `Parent Item` with Stock Qty in KGS |
-| **Coverage** | `Others (not in any Group)` item by item — each file's kg, the larger of the two, each file's row count — and the fill rate's three-way split |
+| **Coverage** | `Others (not in any Group)` by label and by Item Code — each file's kg, the larger of the two, each file's row count — and the fill rate's three-way split |
 | **Notes** | The files and sheets used, and every check raised on screen |
 | **Master - Groups**, **Master - Proj vs SO** | The master used for this output |
 

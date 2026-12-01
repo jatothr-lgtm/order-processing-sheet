@@ -23,6 +23,9 @@
 
   const PVS_COLS = ["Month", "Year", "Item Group", "item_parent", "SO Qty"];
   const FR_COLS = ["Sales Order Date", "Stock Qty in KGS", "Item Group", "NEW MIS ITEM GROUP", "Parent Item", "Item Name"];
+  // Read when present, in either file. Both carry the same Item Code
+  // ("Dry Fruit Mix_15-30191"), which is what joins an item across the two.
+  const ITEM_COLS = ["Item Code", "Item Name"];
 
   // Fill-rate filter columns: master field → row field → header in the report.
   const FR_FILTERS = [
@@ -116,7 +119,10 @@
   /* ── reading the inputs ─────────────────────────────────────────── */
 
   // The header row may sit below a title; look through the first 15 rows.
-  function findHeader(rows, required) {
+  // `optional` columns are taken when the file has them and skipped when not —
+  // Item Code and Item Name are read that way, so an older export without them
+  // still works, just without the item-level breakup.
+  function findHeader(rows, required, optional = []) {
     const want = required.map(normHeader);
     for (let r = 0; r < Math.min(rows.length, 15); r++) {
       const idx = new Map();
@@ -124,6 +130,10 @@
       if (want.every(w => idx.has(w))) {
         const col = {};
         required.forEach((name, i) => { col[name] = idx.get(want[i]); });
+        for (const name of optional) {
+          const k = normHeader(name);
+          if (idx.has(k)) col[name] = idx.get(k);
+        }
         return { row: r, col };
       }
     }
@@ -142,10 +152,10 @@
   }
 
   function readProjVsSo(sheet) {
-    const h = findHeader(sheet.rows, PVS_COLS);
+    const h = findHeader(sheet.rows, PVS_COLS, ITEM_COLS);
     if (!h) return null;
     const c = h.col;
-    const labels = labelCollector(["Item Group", "item_parent"]);
+    const labels = labelCollector(["Item Group", "item_parent", "Item Code", "Item Name"]);
     const rows = [];
     const months = new Map();
     let undated = 0, undatedQty = 0;
@@ -160,7 +170,12 @@
       }
       labels.add("Item Group", row[c["Item Group"]]);
       labels.add("item_parent", row[c.item_parent]);
-      rows.push({ month, itemGroup: norm(row[c["Item Group"]]), itemParent: norm(row[c.item_parent]), qty });
+      labels.add("Item Code", row[c["Item Code"]]);
+      labels.add("Item Name", row[c["Item Name"]]);
+      rows.push({
+        month, itemGroup: norm(row[c["Item Group"]]), itemParent: norm(row[c.item_parent]),
+        itemCode: norm(row[c["Item Code"]]), itemName: norm(row[c["Item Name"]]), qty,
+      });
       const mm = months.get(month) || { rows: 0, qty: 0 };
       mm.rows++; mm.qty += qty;
       months.set(month, mm);
@@ -169,10 +184,10 @@
   }
 
   function readFillRate(sheet) {
-    const h = findHeader(sheet.rows, FR_COLS);
+    const h = findHeader(sheet.rows, FR_COLS, ITEM_COLS);
     if (!h) return null;
     const c = h.col;
-    const labels = labelCollector(["Item Group", "NEW MIS ITEM GROUP", "Parent Item"]);
+    const labels = labelCollector(["Item Group", "NEW MIS ITEM GROUP", "Parent Item", "Item Code", "Item Name"]);
     const rows = [];
     const months = new Map();
     let undated = 0, undatedQty = 0;
@@ -191,12 +206,15 @@
       labels.add("Item Group", row[c["Item Group"]]);
       labels.add("NEW MIS ITEM GROUP", row[c["NEW MIS ITEM GROUP"]]);
       labels.add("Parent Item", row[c["Parent Item"]]);
+      labels.add("Item Code", row[c["Item Code"]]);
+      labels.add("Item Name", row[c["Item Name"]]);
       rows.push({
         month,
         itemGroup: norm(row[c["Item Group"]]),
         newMis: norm(row[c["NEW MIS ITEM GROUP"]]),
         parentItem: norm(row[c["Parent Item"]]),
         itemName: norm(row[c["Item Name"]]),
+        itemCode: norm(row[c["Item Code"]]),
         qty,
       });
       const mm = months.get(month) || { rows: 0, qty: 0 };
@@ -512,7 +530,7 @@
       // Almonds" sits inside Item Group "Almonds" in the fill rate but is its
       // own Item Group in Proj vs SO, so a loose match would hide it.
       for (const m of months) {
-        const buckets = new Map();
+        const buckets = new Map(), items = new Map();
         let total = 0, claimed = 0, claimedRows = 0, pvsSide = 0, pvsSideRows = 0, leftKg = 0, leftRows = 0;
         for (const row of fr.rows) {
           if (row.month !== m) continue;
@@ -530,12 +548,23 @@
             rows: 0, qty: 0,
           };
           b.rows++; b.qty = toGram(b.qty + row.qty); buckets.set(key, b);
+          const ik = row.itemCode || row.itemName;
+          if (ik) {
+            const ib = items.get(ik) || {
+              itemCode: shown("Item Code", row.itemCode),
+              itemName: shown("Item Name", row.itemName),
+              parentItem: shown("Parent Item", row.parentItem),
+              rows: 0, qty: 0,
+            };
+            ib.rows++; ib.qty = toGram(ib.qty + row.qty); items.set(ik, ib);
+          }
         }
         const list = [...buckets.values()].sort((a, b) => b.qty - a.qty);
         coverage[m] = {
           total: toGram(total), claimed: toGram(claimed), claimedRows,
           pvsSide: toGram(pvsSide), pvsSideRows,
           leftKg: toGram(leftKg), leftRows, buckets: list,
+          items: [...items.entries()].map(([key, b]) => ({ key, ...b })).sort((a, b) => b.qty - a.qty),
         };
       }
     }
@@ -549,7 +578,7 @@
     const resid = { pvs: {}, fr: {}, merged: {} };
     if (pvs) {
       for (const m of months) {
-        const buckets = new Map();
+        const buckets = new Map(), items = new Map();
         let qty = 0, rows2 = 0;
         for (const row of pvs.rows) {
           if (row.month !== m) continue;
@@ -562,13 +591,27 @@
             rows: 0, qty: 0,
           };
           b.rows++; b.qty = toGram(b.qty + row.qty); buckets.set(key, b);
+          const ik = row.itemCode || row.itemName;
+          if (ik) {
+            const ib = items.get(ik) || {
+              itemCode: pvs.labels["Item Code"].get(row.itemCode) || row.itemCode || "",
+              itemName: pvs.labels["Item Name"].get(row.itemName) || row.itemName || "(blank)",
+              parentItem: pvs.labels.item_parent.get(row.itemParent) || row.itemParent || "(blank)",
+              rows: 0, qty: 0,
+            };
+            ib.rows++; ib.qty = toGram(ib.qty + row.qty); items.set(ik, ib);
+          }
         }
-        resid.pvs[m] = { qty: toGram(qty), rows: rows2, buckets: [...buckets.values()].sort((a, b) => b.qty - a.qty) };
+        resid.pvs[m] = {
+          qty: toGram(qty), rows: rows2,
+          buckets: [...buckets.values()].sort((a, b) => b.qty - a.qty),
+          items: [...items.entries()].map(([key, b]) => ({ key, ...b })).sort((a, b) => b.qty - a.qty),
+        };
       }
     }
     for (const m of months) {
       const c = coverage[m];
-      resid.fr[m] = c ? { qty: c.leftKg, rows: c.leftRows, buckets: c.buckets } : { qty: 0, rows: 0, buckets: [] };
+      resid.fr[m] = c ? { qty: c.leftKg, rows: c.leftRows, buckets: c.buckets, items: c.items } : { qty: 0, rows: 0, buckets: [], items: [] };
     }
 
     // The breakup: one line per item, with what each file says about it and the
@@ -596,13 +639,41 @@
         e.fr = toGram(e.fr + b.qty); e.frRows += b.rows;
       }
       const list = [...byItem.values()].map(e => ({ ...e, max: Math.max(e.pvs, e.fr) })).sort((a, b) => b.max - a.max || (a.parentItem < b.parentItem ? -1 : 1));
+
+      // The same again one level down, per item. Item Code is the key when both
+      // files carry it — it is identical in the two — and the item name falls
+      // back to it when one of them does not.
+      const byCode = new Map();
+      const atCode = key => {
+        if (!byCode.has(key)) byCode.set(key, { itemCode: "", itemName: "", parentItem: "", pvs: 0, pvsRows: 0, fr: 0, frRows: 0 });
+        return byCode.get(key);
+      };
+      const addItems = (side, from) => {
+        for (const b of (from || [])) {
+          const e = atCode(b.key);
+          e.itemCode = e.itemCode || b.itemCode;
+          e.itemName = e.itemName || b.itemName;
+          e.parentItem = e.parentItem || b.parentItem;
+          e[side] = toGram(e[side] + b.qty);
+          e[`${side}Rows`] += b.rows;
+        }
+      };
+      addItems("pvs", resid.pvs[m] && resid.pvs[m].items);
+      addItems("fr", resid.fr[m].items);
+      const items = [...byCode.values()].map(e => ({ ...e, max: Math.max(e.pvs, e.fr) })).sort((a, b) => b.max - a.max || (a.itemName < b.itemName ? -1 : 1));
       const total = { pvs: 0, fr: 0, max: 0, pvsRows: 0, frRows: 0 };
       for (const e of list) {
         total.pvs += e.pvs; total.fr += e.fr; total.max += e.max;
         total.pvsRows += e.pvsRows; total.frRows += e.frRows;
       }
       ["pvs", "fr", "max"].forEach(k => { total[k] = toGram(total[k]); });
-      resid.merged[m] = { list, total };
+      const itemTotal = { pvs: 0, fr: 0, max: 0, pvsRows: 0, frRows: 0 };
+      for (const e of items) {
+        itemTotal.pvs += e.pvs; itemTotal.fr += e.fr; itemTotal.max += e.max;
+        itemTotal.pvsRows += e.pvsRows; itemTotal.frRows += e.frRows;
+      }
+      ["pvs", "fr", "max"].forEach(k => { itemTotal[k] = toGram(itemTotal[k]); });
+      resid.merged[m] = { list, total, items, itemTotal };
     }
 
     {
