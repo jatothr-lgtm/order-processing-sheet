@@ -139,12 +139,25 @@ three things separate them:
   sales.
 
 The third one used to be silent, so nothing drops out any more: it goes into the
-`Others (not in any Group)` row, which is counted in the Grand Total. **Coverage**,
-under the output table, lists what is inside that row — every Item Group /
-item_parent (or NEW MIS ITEM GROUP / Parent Item, when the figure came from the
-fill rate) with its rows and kg — beside the fill rate's own three-way split.
-The same goes to the output workbook as a **Coverage** sheet, which carries both
-sides' leftovers.
+`Others (not in any Group)` row, which is counted in the Grand Total.
+
+Under the output table, **`Others (not in any Group)` — breakup** lists that row
+item by item, with a column for each file and a third for the larger of the two:
+
+| Item Group | Parent Item | Proj vs SO kg | Fill rate kg | Maximum |
+|---|---|---|---|---|
+
+Parent Item is the key, because Proj vs SO's `item_parent` and the fill rate's
+`Parent Item` are the same labels; the Item Group beside it is Proj vs SO's,
+which is the fill rate's NEW MIS ITEM GROUP vocabulary, so one column serves
+both files. An item only one file has still gets a line, with a dash against the
+other — which is how a line that exists in orders but not in the fill rate, or
+the other way round, shows itself. The row's own figure comes from one side
+(Proj vs SO unless the month is only in the fill rate); the Maximum column is
+there to be compared against it.
+
+The same table goes to the output workbook as the **Coverage** sheet, with the
+row counts from each file and the fill rate's three-way split underneath.
 
 A Group whose figure is far below the kg the fill rate carries under that
 Group's own name also raises a check: that is what a mapping pointing at the
@@ -190,7 +203,7 @@ Mistakes are flagged rather than turned into a silent 0:
 |---|---|
 | **Orders Placed** | The Sheet1 layout: title, year labels, `Group` with `mmm-yy` months, one row per Group, Grand Total Kgs (`SUM`) and Tons (`ROUND`) |
 | **Workings** | Each Group's rule, which side answered it, both sides' kg and the unrounded kg used |
-| **Coverage** | The month's fill rate split into matched, Proj vs SO side and uncovered, with every uncovered label |
+| **Coverage** | `Others (not in any Group)` item by item — each file's kg, the larger of the two, each file's row count — and the fill rate's three-way split |
 | **Notes** | The files and sheets used, and every check raised on screen |
 | **Master - Groups**, **Master - Proj vs SO** | The master used for this output |
 

@@ -262,33 +262,44 @@
   // counted twice on purpose — so the leftover is shown rather than implied.
   function renderCoverage(res) {
     const host = $("coverage");
-    const cov = res.coverage || {}, resid = res.resid || { pvs: {}, fr: {} };
+    const cov = res.coverage || {}, resid = res.resid || { pvs: {}, fr: {}, merged: {} };
     const row = res.rows.find(r => r.residual);
     const parts = res.newMonths.filter(m => cov[m]).map(m => {
       const c = cov[m];
       const pct = v => (c.total ? `${(v / c.total * 100).toFixed(1)}%` : "0%");
-      // The residual row's own side: Proj vs SO unless the month is only in the
-      // fill rate. Its breakdown is the one worth showing, whichever side it is.
+      // The row's figure comes from one side — Proj vs SO unless the month is
+      // only in the fill rate — but the breakup shows both files and the larger
+      // of the two per item, so nothing is judged on one file alone.
       const usedSide = row && row.used ? row.used[m] : C.PVS;
-      const r = (usedSide === C.PVS ? resid.pvs[m] : resid.fr[m]) || { qty: 0, rows: 0, buckets: [] };
-      const head = r.qty
-        ? `${C.monthLabel(m)} — ${fmtKg(r.qty)} kg in "${C.RESIDUAL}"`
+      const mg = resid.merged[m] || { list: [], total: { pvs: 0, fr: 0, max: 0 } };
+      const shown = row ? row.values[m] : null;
+      const head = mg.total.max
+        ? `${C.monthLabel(m)} — ${fmtKg(shown)} kg in "${C.RESIDUAL}", over ${mg.list.length} item${mg.list.length === 1 ? "" : "s"}`
         : `${C.monthLabel(m)} — every line is in a Group`;
-      const pvsCols = usedSide === C.PVS;
-      const body = r.buckets.map(b => `<tr>
-          <td>${esc(b.itemGroup)}</td>${pvsCols ? "" : `<td>${esc(b.newMis)}</td>`}<td>${esc(b.parentItem)}</td>
-          <td class="n">${b.rows.toLocaleString("en-IN")}</td><td class="n">${fmtKg(b.qty)}</td>
+      const body = mg.list.map(e => `<tr>
+          <td>${esc(e.label)}</td><td>${esc(e.parentItem)}</td>
+          <td class="n">${e.pvs ? fmtKg(e.pvs) : '<span class="blank">—</span>'}</td>
+          <td class="n">${e.fr ? fmtKg(e.fr) : '<span class="blank">—</span>'}</td>
+          <td class="n max">${fmtKg(e.max)}</td>
         </tr>`).join("");
-      const table = r.buckets.length
-        ? `<table><thead><tr><th>Item Group</th>${pvsCols ? "" : "<th>NEW MIS ITEM GROUP</th>"}<th>${pvsCols ? "item_parent" : "Parent Item"}</th><th class="n">${pvsCols ? "Rows" : "Lines"}</th><th class="n">Kg</th></tr></thead><tbody>${body}</tbody></table>`
+      const table = mg.list.length
+        ? `<table>
+            <thead><tr><th>Item Group</th><th>Parent Item</th><th class="n">Proj vs SO kg</th><th class="n">Fill rate kg</th><th class="n">Maximum</th></tr></thead>
+            <tbody>${body}
+              <tr class="total"><td colspan="2">Total</td>
+                <td class="n">${fmtKg(mg.total.pvs)}</td><td class="n">${fmtKg(mg.total.fr)}</td><td class="n max">${fmtKg(mg.total.max)}</td></tr>
+            </tbody>
+          </table>`
         : "";
-      return `<details class="cov"${r.qty ? " open" : ""}>
+      return `<details class="cov"${mg.total.max ? " open" : ""}>
           <summary>${esc(head)}</summary>
-          <p class="bars">From ${esc(usedSide)}, in ${r.rows.toLocaleString("en-IN")} ${pvsCols ? "rows" : "lines"}. The fill rate's own ${fmtKg(c.total)} kg splits into ${fmtKg(c.claimed)} kg matched by a fill-rate rule (${pct(c.claimed)}), ${fmtKg(c.pvsSide)} kg under a Group's Proj vs SO labels (${pct(c.pvsSide)}) and ${fmtKg(c.leftKg)} kg no Group covers (${pct(c.leftKg)}).</p>
+          <p class="bars">The row takes ${esc(usedSide)}. Of the fill rate's own ${fmtKg(c.total)} kg, ${fmtKg(c.claimed)} kg is matched by a fill-rate rule (${pct(c.claimed)}), ${fmtKg(c.pvsSide)} kg sits under a Group's Proj vs SO labels (${pct(c.pvsSide)}) and ${fmtKg(c.leftKg)} kg is covered by no Group (${pct(c.leftKg)}).</p>
           ${table}
         </details>`;
     });
-    host.innerHTML = parts.length ? `<h3 class="small" style="margin:14px 0 0">Coverage</h3>${parts.join("")}` : "";
+    host.innerHTML = parts.length
+      ? `<h3 class="small" style="margin:14px 0 0">${esc(C.RESIDUAL)} — breakup</h3>${parts.join("")}`
+      : "";
   }
 
   /* ── the Excel output ───────────────────────────────────────────── */
@@ -399,33 +410,32 @@
       cv.columns = [
         { header: "Month", key: "month", width: 11 },
         { header: "Item Group", key: "ig", width: 24 },
-        { header: "NEW MIS ITEM GROUP", key: "nm", width: 28 },
         { header: "Parent Item", key: "pi", width: 40 },
-        { header: "Lines", key: "rows", width: 9 },
-        { header: "Kg", key: "kg", width: 14 },
+        { header: "Proj vs SO kg", key: "pvs", width: 15 },
+        { header: "Fill rate kg", key: "fr", width: 15 },
+        { header: "Maximum", key: "max", width: 15 },
+        { header: "Proj vs SO rows", key: "pvsRows", width: 15 },
+        { header: "Fill rate lines", key: "frRows", width: 15 },
       ];
       for (const m of res.newMonths) {
-        const c = res.coverage[m];
+        const c = res.coverage[m], mg = res.resid && res.resid.merged[m];
         if (!c) continue;
-        cv.addRow({ month: C.monthLabel(m), ig: "— fill rate total —", rows: c.claimedRows + c.pvsSideRows + c.leftRows, kg: c.total }).font = bold;
-        cv.addRow({ month: C.monthLabel(m), ig: "— matched by a Fill Rate Group —", rows: c.claimedRows, kg: c.claimed }).font = bold;
-        cv.addRow({ month: C.monthLabel(m), ig: "— under a Proj vs SO Group's labels —", rows: c.pvsSideRows, kg: c.pvsSide }).font = bold;
-        cv.addRow({ month: C.monthLabel(m), ig: "— matches no Group —", rows: c.leftRows, kg: c.leftKg }).font = bold;
-        for (const b of c.buckets) {
-          cv.addRow({ month: C.monthLabel(m), ig: b.itemGroup, nm: b.newMis, pi: b.parentItem, rows: b.rows, kg: b.qty });
-        }
-        // The same question on the Proj vs SO side, which is where the residual
-        // row takes its figure from whenever Proj vs SO has the month.
-        const rp = res.resid && res.resid.pvs[m];
-        if (rp) {
-          cv.addRow({ month: C.monthLabel(m), ig: `— Proj vs SO rows in "${C.RESIDUAL}" —`, rows: rp.rows, kg: rp.qty }).font = bold;
-          for (const b of rp.buckets) {
-            cv.addRow({ month: C.monthLabel(m), ig: b.itemGroup, pi: b.parentItem, rows: b.rows, kg: b.qty });
+        const month = C.monthLabel(m);
+        if (mg) {
+          for (const e of mg.list) {
+            cv.addRow({ month, ig: e.label, pi: e.parentItem, pvs: e.pvs || null, fr: e.fr || null, max: e.max, pvsRows: e.pvsRows || null, frRows: e.frRows || null });
           }
+          cv.addRow({ month, ig: `— ${C.RESIDUAL} —`, pvs: mg.total.pvs, fr: mg.total.fr, max: mg.total.max, pvsRows: mg.total.pvsRows, frRows: mg.total.frRows }).font = bold;
         }
+        cv.addRow({});
+        cv.addRow({ month, ig: "— fill rate total —", fr: c.total }).font = bold;
+        cv.addRow({ month, ig: "— matched by a fill-rate rule —", fr: c.claimed, frRows: c.claimedRows }).font = bold;
+        cv.addRow({ month, ig: "— under a Group's Proj vs SO labels —", fr: c.pvsSide, frRows: c.pvsSideRows }).font = bold;
+        cv.addRow({ month, ig: "— covered by no Group —", fr: c.leftKg, frRows: c.leftRows }).font = bold;
+        cv.addRow({});
       }
-      cv.getColumn("kg").numFmt = "#,##0.000";
-      cv.getColumn("rows").numFmt = "#,##0";
+      ["pvs", "fr", "max"].forEach(k => { cv.getColumn(k).numFmt = "#,##0.000"; });
+      ["pvsRows", "frRows"].forEach(k => { cv.getColumn(k).numFmt = "#,##0"; });
       cv.getRow(1).font = bold;
     }
 

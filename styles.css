@@ -160,3 +160,6 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
 
 /* A figure the other source answered — Source is a preference, not a promise. */
 td.flip { box-shadow: inset 2px 0 0 var(--amber); }
+
+#coverage td.max, #coverage th.max { font-weight: 600; }
+#coverage tr.total td { border-top: 1px solid var(--ink-3); border-bottom: 0; font-weight: 600; }

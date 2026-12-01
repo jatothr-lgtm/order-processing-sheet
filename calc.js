@@ -515,7 +515,7 @@
     // when a label nobody has written a rule for turns up. It follows the same
     // preference as the Groups — Proj vs SO unless the month is only in the
     // fill rate — and the Coverage table below says what is inside it.
-    const resid = { pvs: {}, fr: {} };
+    const resid = { pvs: {}, fr: {}, merged: {} };
     if (pvs) {
       for (const m of months) {
         const buckets = new Map();
@@ -538,6 +538,40 @@
     for (const m of months) {
       const c = coverage[m];
       resid.fr[m] = c ? { qty: c.leftKg, rows: c.leftRows, buckets: c.buckets } : { qty: 0, rows: 0, buckets: [] };
+    }
+
+    // The breakup: one line per item, with what each file says about it and the
+    // larger of the two. Parent Item is the key — Proj vs SO's `item_parent`
+    // and the fill rate's `Parent Item` are the same labels — and the Group
+    // label beside it is Proj vs SO's Item Group, which is the fill rate's NEW
+    // MIS ITEM GROUP vocabulary, so one column serves both files. An item only
+    // one file has still gets a line, with 0 against the other.
+    for (const m of months) {
+      const byItem = new Map();
+      const at = key => {
+        if (!byItem.has(key)) byItem.set(key, { label: "", parentItem: "", pvs: 0, pvsRows: 0, fr: 0, frRows: 0 });
+        return byItem.get(key);
+      };
+      for (const b of (resid.pvs[m] ? resid.pvs[m].buckets : [])) {
+        const e = at(norm(b.parentItem));
+        e.parentItem = e.parentItem || b.parentItem;
+        e.label = e.label || b.itemGroup;
+        e.pvs = toGram(e.pvs + b.qty); e.pvsRows += b.rows;
+      }
+      for (const b of resid.fr[m].buckets) {
+        const e = at(norm(b.parentItem));
+        e.parentItem = e.parentItem || b.parentItem;
+        e.label = e.label || b.newMis;
+        e.fr = toGram(e.fr + b.qty); e.frRows += b.rows;
+      }
+      const list = [...byItem.values()].map(e => ({ ...e, max: Math.max(e.pvs, e.fr) })).sort((a, b) => b.max - a.max || (a.parentItem < b.parentItem ? -1 : 1));
+      const total = { pvs: 0, fr: 0, max: 0, pvsRows: 0, frRows: 0 };
+      for (const e of list) {
+        total.pvs += e.pvs; total.fr += e.fr; total.max += e.max;
+        total.pvsRows += e.pvsRows; total.frRows += e.frRows;
+      }
+      ["pvs", "fr", "max"].forEach(k => { total[k] = toGram(total[k]); });
+      resid.merged[m] = { list, total };
     }
 
     {
