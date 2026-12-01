@@ -46,7 +46,8 @@ is set to *Proj vs SO*. Only the **pack-size rows** stay on the fill rate, becau
 Proj vs SO carries no pack size at all.
 
 Grouping is deliberately generous: a Group takes every label that belongs to it
-rather than the narrowest one. Seeds is the clearest case — Other Seeds, Chia
+rather than the narrowest one, and a range with no natural home gets a Group of
+its own (Other Snack Mixes) rather than being left out. Seeds is the clearest case — Other Seeds, Chia
 Seeds *and* Seed Mix, plus the roasted seed snacks, which Proj vs SO files under
 Savoury Mixes while the fill rate files them under its own Item Group `Seeds`
 along with the rest of the range. Seed Mix keeps its own row too, so it is both
@@ -116,6 +117,7 @@ decisions:
 | Dried Fruits | Proj vs SO | `Item Group` = Cranberries, `item_parent` in Masala Cranberry (+ Airlines) — else Item Group = Dried Fruits |
 | Cashewnut Roasted 50 g | Fill Rate | NEW MIS ITEM GROUP = Roasted & Flavoured Cashew and Item Name has 50 g |
 | Makhana Roasted 14 / 16 / 20 / 51 / 55 / 57 g | Fill Rate | Roasted & Flavoured Makhana and Item Name has that size |
+| Other Snack Mixes | Proj vs SO | `item_parent` in Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty Mix, Falhari Mix, Protein Snack Mix Peri Peri / Salt & Vinegar — else the same Parent Items |
 | Premium Nuts, Dry Fruit Mix Combo 18 g, Oudh Paan Snack Mix, Makhana Pasta | — | no rule, so 0 |
 | Others (not in any Group) | Proj vs SO | everything the rows above do not claim — added by the page, not the master |
 
@@ -193,12 +195,11 @@ and Salted Almonds, ~5,900 kg a month that the Almonds row excluded because
 Proj vs SO files them under their own Item Group. They are folded into Almonds,
 whose two sides now agree to within 115 kg (40,377 against 40,262 for Oct 2026).
 
-As of Oct 2026 `Others (not in any Group)` holds ~6,500 kg, all of it the snack
-mixes: Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and Salty
-Mix, Falhari Mix and the two Protein Snack Mixes. No existing row owns them —
-Proj vs SO files them under Savoury Mixes and the fill rate under Dry Fruit Mix,
-alongside items that belong to four different Groups. Give them a Group of their
-own and they move out of that row; until then they are still in the total.
+As of Oct 2026 `Others (not in any Group)` is empty: the snack mixes that used to
+sit in it — Smokey BBQ Party Mix (+ Airlines), Fruit and Nut Mix, Sweet and
+Salty Mix, Falhari Mix and the two Protein Snack Mixes, ~6,500 kg — now have
+their own **Other Snack Mixes** row. The residual row stays in the sheet at 0:
+it is there for the next label nobody has thought of, not for a known gap.
 
 ## The master is editable
 

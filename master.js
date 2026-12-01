@@ -85,6 +85,10 @@
     g("Makhana Pasta", FR),
     g("Makhana Roasted 14 g", FR, { newMis: RFM, itemName: "14 g" }),
     g("Makhana Roasted 57 g", FR, { newMis: RFM, itemName: "57 g" }),
+    // The snack mixes that have no row of their own. Proj vs SO files them
+    // under Savoury Mixes and the fill rate under Dry Fruit Mix, both beside
+    // items belonging to other Groups, so they are matched by Parent Item.
+    g("Other Snack Mixes", PVS, { parentItem: "Smokey BBQ Party Mix, Smokey BBQ Party Mix - Airlines, Fruit and Nut Mix, Sweet and Salty Mix, Falhari Mix, Protein Snack Mix Peri Peri, Protein Snack Mix Salt & Vinegar" }),
   ];
 
   const m = (column, value, group = value) => ({ column, value, group });
@@ -138,6 +142,13 @@
     m("item_parent", "Roasted & Salted Pumpkin Seeds", "Seeds"),
     m("item_parent", "Salted Edamame", "Seeds"),
     m("item_parent", "Roasted Edamame Garlic & Soy", "Seeds"),
+    m("item_parent", "Smokey BBQ Party Mix", "Other Snack Mixes"),
+    m("item_parent", "Smokey BBQ Party Mix - Airlines", "Other Snack Mixes"),
+    m("item_parent", "Fruit and Nut Mix", "Other Snack Mixes"),
+    m("item_parent", "Sweet and Salty Mix", "Other Snack Mixes"),
+    m("item_parent", "Falhari Mix", "Other Snack Mixes"),
+    m("item_parent", "Protein Snack Mix Peri Peri", "Other Snack Mixes"),
+    m("item_parent", "Protein Snack Mix Salt & Vinegar", "Other Snack Mixes"),
     m("item_parent", "Masala Cranberry", "Dried Fruits"),
     m("item_parent", "Masala Cranberry - Airlines", "Dried Fruits"),
     m("item_parent", "Protein Nut Mix - Airlines", "Nut Mix"),
